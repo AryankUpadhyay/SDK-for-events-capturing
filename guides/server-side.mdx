@@ -18,7 +18,7 @@ Choose server-side capture whenever accuracy, security, or data completeness mat
     Job completions, email sends, webhook receipts, and scheduled tasks have no browser context at all. Server-side capture is the only option for these events.
   </Card>
   <Card title="Enriched Data" icon="database">
-    Your server has access to data the client never sees — internal user tiers, risk scores, account flags, and database-level metadata. Attach that context at capture time.
+    Your server has access to data the client never sees — internal user tiers, risk scores, account flags, and enriched attributes. Attach that context at capture time.
   </Card>
   <Card title="Ad Blocker Bypass" icon="ban">
     Client-side SDKs are routinely blocked by privacy tools. Capturing events from your server guarantees 100% delivery for the actions that matter most to your business.
@@ -55,7 +55,7 @@ const { ComifySDK } = require('@comify/events-sdk/node');
 
 const sdk = ComifySDK.init({
   apiKey: process.env.COMIFY_API_KEY,
-  flushAt: 50,       // send when 50 events are buffered
+  flushAt: 50,        // send when 50 events are buffered
   flushInterval: 5000, // or every 5 seconds, whichever comes first
 });
 ```
@@ -74,7 +74,6 @@ from comify import ComifySDK
 sdk = ComifySDK(api_key='YOUR_API_KEY')
 
 def handle_subscription_change(user_id: str, new_plan: str, old_plan: str):
-    # Apply the change in your database first
     update_user_plan(user_id, new_plan)
 
     sdk.capture(
@@ -99,7 +98,9 @@ atexit.register(sdk.flush)
 
 If your backend language doesn't have a native Comify SDK, use the REST API directly. Any HTTP client works — all you need is your API key and a JSON body.
 
-### Single Event
+### Single Event — `POST /v1/events/capture`
+
+Send a single event to Comify by posting a JSON body with the event name, the user ID, and any properties.
 
 ```bash
 curl -X POST https://api.comify.io/v1/events/capture \
@@ -116,7 +117,7 @@ curl -X POST https://api.comify.io/v1/events/capture \
   }'
 ```
 
-### Batch Events
+### Batch Events — `POST /v1/events/batch`
 
 Send up to 1,000 events in a single request using the batch endpoint to minimize network round trips.
 
@@ -138,6 +139,70 @@ curl -X POST https://api.comify.io/v1/events/batch \
       }
     ]
   }'
+```
+
+### Create Session — `POST /v1/sessions/create`
+
+Create a named session on the server to group related backend events. The response returns a `sessionId` you can attach to subsequent event captures.
+
+```bash
+curl -X POST https://api.comify.io/v1/sessions/create \
+  -H 'Authorization: Bearer YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "userId": "user_123",
+    "properties": { "flow": "checkout" }
+  }'
+```
+
+**Example response:**
+
+```json
+{
+  "sessionId": "ses_8ab3f2",
+  "userId": "user_123",
+  "createdAt": "2024-06-01T12:00:00Z"
+}
+```
+
+### End Session — `PUT /v1/sessions/:id/end`
+
+Mark a session as complete once the user flow finishes. Replace `:id` with the `sessionId` returned by the create call.
+
+```bash
+curl -X PUT https://api.comify.io/v1/sessions/ses_8ab3f2/end \
+  -H 'Authorization: Bearer YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "properties": { "outcome": "purchase_completed" }
+  }'
+```
+
+### List Events — `GET /v1/events`
+
+Retrieve a paginated list of events previously captured. Use the `userId` and `limit` query parameters to filter and page through results.
+
+```bash
+curl 'https://api.comify.io/v1/events?userId=user_123&limit=20' \
+  -H 'Authorization: Bearer YOUR_API_KEY'
+```
+
+**Example response:**
+
+```json
+{
+  "events": [
+    {
+      "id": "evt_001",
+      "event": "order_shipped",
+      "userId": "user_123",
+      "properties": { "orderId": "ord_456", "carrier": "fedex" },
+      "timestamp": "2024-06-01T12:05:00Z"
+    }
+  ],
+  "total": 1,
+  "page": 1
+}
 ```
 
 <Warning>

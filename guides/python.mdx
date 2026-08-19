@@ -59,6 +59,19 @@ sdk.identify(
 )
 ```
 
+## Session Management
+
+Use `start_session` and `end_session` to bracket discrete units of user activity in your backend — for example, a multi-step onboarding flow or a long-running job triggered by a specific user.
+
+```python
+sdk.start_session()
+
+sdk.capture(event='onboarding_step_completed', user_id='user_456', properties={'step': 1})
+sdk.capture(event='onboarding_step_completed', user_id='user_456', properties={'step': 2})
+
+sdk.end_session()
+```
+
 ## Django Integration
 
 The recommended approach for Django is a lightweight middleware that captures request-level events and makes the SDK available on the request object.
@@ -135,9 +148,9 @@ sdk = ComifySDK(api_key='YOUR_API_KEY')
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: SDK is ready as soon as the instance is created above
+    # SDK is ready as soon as the instance is created above
     yield
-    # Shutdown: flush all buffered events before the process exits
+    # Flush all buffered events before the process exits
     sdk.flush()
 
 app = FastAPI(lifespan=lifespan)

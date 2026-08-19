@@ -163,4 +163,5 @@ A successful request returns HTTP `201 Created`.
 | `400 Bad Request` | `INVALID_PAYLOAD` | The request body is missing required fields or contains invalid values |
 | `401 Unauthorized` | `UNAUTHORIZED` | No API key provided or the key is malformed |
 | `401 Unauthorized` | `INVALID_API_KEY` | The API key does not exist or has been revoked |
+| `403 Forbidden` | `FORBIDDEN` | The API key is valid but lacks permission to capture events |
 | `429 Too Many Requests` | `RATE_LIMITED` | You have exceeded your plan's request rate limit |

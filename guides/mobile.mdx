@@ -92,6 +92,31 @@ Comify provides native SDKs for both iOS and Android, built to feel natural in e
     ])
     ```
 
+    ## Session Management
+
+    Start and end sessions explicitly to bracket discrete user flows — for example, a checkout funnel or an onboarding sequence.
+
+    ```swift
+    // Start a new session when the user begins checkout
+    Comify.startSession()
+
+    Comify.capture(event: "checkout_step_viewed", properties: ["step": "shipping"])
+    Comify.capture(event: "checkout_step_viewed", properties: ["step": "payment"])
+
+    // End the session when the flow completes or is abandoned
+    Comify.endSession()
+    ```
+
+    ## Flushing Events
+
+    The SDK queues events locally and sends them in batches. Call `Comify.flush()` to immediately dispatch any queued events — useful before the app moves to the background.
+
+    ```swift
+    func applicationDidEnterBackground(_ application: UIApplication) {
+        Comify.flush()
+    }
+    ```
+
     <Note>
       iOS 17+ requires a privacy manifest (`PrivacyInfo.xcprivacy`) that declares any data your app collects. Add entries for the user identifiers and event properties you send to Comify. See Apple's [privacy manifest documentation](https://developer.apple.com/documentation/bundleresources/privacy_manifest_files) for the required format. Failure to include the manifest may result in App Store review rejection.
     </Note>
@@ -181,6 +206,32 @@ Comify provides native SDKs for both iOS and Android, built to feel natural in e
     traits.put("plan", "enterprise");
 
     ComifySDK.identify("user_456", traits);
+    ```
+
+    ## Session Management
+
+    Use `ComifySDK.startSession` and `ComifySDK.endSession` to explicitly define session boundaries — for example, when a user begins and completes a checkout flow.
+
+    ```kotlin
+    // Start a session when the user enters the checkout flow
+    ComifySDK.startSession()
+
+    ComifySDK.capture("checkout_started", mapOf("cart_size" to 3))
+    ComifySDK.capture("payment_info_entered", mapOf("method" to "card"))
+
+    // End the session once the flow is complete
+    ComifySDK.endSession()
+    ```
+
+    ## Flushing Events
+
+    The SDK batches events and sends them in the background. Call `ComifySDK.flush()` to immediately send any pending events — for example, before your app process exits or in response to a connectivity change.
+
+    ```kotlin
+    override fun onStop() {
+        super.onStop()
+        ComifySDK.flush()
+    }
     ```
   </Tab>
 </Tabs>

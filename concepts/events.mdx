@@ -1,7 +1,7 @@
 ---
-title: "Understanding Events in Comify SDK"
+title: "Comify Events SDK: Event Anatomy, Naming, and Properties"
 sidebarTitle: "Events"
-description: "Learn what events are, how they are structured, and best practices for naming and properties in the Comify Events SDK."
+description: "Learn how events are structured in the Comify Events SDK, including field anatomy, naming conventions, property types, and reserved property keys."
 ---
 
 Events are the core unit of data in the Comify Events SDK. Every time something meaningful happens in your application — a button click, a page view, a completed purchase — you capture it as a timestamped record that Comify stores and makes available for analysis. Each event carries a name, an optional set of properties, and metadata the SDK attaches automatically, giving you a complete picture of user activity across every platform you instrument.
@@ -40,7 +40,7 @@ A fully resolved event object looks like this after the SDK enriches it with ses
 </ResponseField>
 
 <ResponseField name="properties" type="object">
-  A free-form object of key-value pairs that describe the event in detail. Supported value types are string, number, boolean, array, and nested object. Property keys must not begin with `$`, which is reserved for Comify internal fields.
+  A free-form object of key-value pairs that describe the event in detail. Supported value types are string, number, boolean, array, and nested object. Property keys must not begin with `$`, which is reserved for Comify-managed fields.
 </ResponseField>
 
 <ResponseField name="sessionId" type="string">

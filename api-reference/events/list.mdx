@@ -1,5 +1,5 @@
 ---
-title: "GET /v1/events — Query Captured Events"
+title: "List Captured Events — GET /v1/events Comify API"
 sidebarTitle: "List Events"
 description: "Retrieve and filter your captured Comify events by user, event name, session, or time range using cursor-based pagination for stable results."
 ---
@@ -199,3 +199,12 @@ When `data.cursor` is `null`, you have reached the last page and there are no mo
 <Note>
   Events are available for query within 60 seconds of being captured. If you query immediately after a high-volume batch insert, very recent events may not yet appear in results.
 </Note>
+
+## Error Responses
+
+| HTTP Status | Error Code | Description |
+|---|---|---|
+| `401 Unauthorized` | `UNAUTHORIZED` | No API key provided or the key is malformed |
+| `401 Unauthorized` | `INVALID_API_KEY` | The API key does not exist or has been revoked |
+| `403 Forbidden` | `FORBIDDEN` | The API key is valid but lacks read permission for events |
+| `429 Too Many Requests` | `RATE_LIMITED` | You have exceeded your plan's request rate limit |

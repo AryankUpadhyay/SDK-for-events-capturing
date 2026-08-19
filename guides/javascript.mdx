@@ -1,5 +1,5 @@
 ---
-title: "JavaScript and TypeScript SDK Integration Guide"
+title: "JavaScript and TypeScript SDK — Comify Events Guide"
 sidebarTitle: "JavaScript"
 description: "Integrate Comify Events into any JavaScript or TypeScript app — browser, Node.js, or React — to start capturing real-time events in minutes."
 ---
@@ -108,6 +108,35 @@ ComifySDK.setProperty('feature_new_dashboard', true);
 ```
 
 Any property set here will be merged into all subsequent `capture` calls automatically.
+
+## Session Management
+
+Use `ComifySDK.startSession` and `ComifySDK.endSession` to explicitly delimit a user session. This is useful in single-page applications where natural page-load boundaries don't exist, or in Node.js when processing a discrete unit of work per user.
+
+```typescript
+// Begin a new session when the user enters a protected area
+ComifySDK.startSession();
+
+ComifySDK.capture('dashboard_entered', { section: 'analytics' });
+
+// End the session on logout or inactivity timeout
+ComifySDK.endSession();
+```
+
+<Note>
+  In browser environments the SDK starts a session automatically on `init`. Call `startSession` explicitly only when you need to reset session boundaries — for example, after a user switches accounts without a full page reload.
+</Note>
+
+## Flushing Events
+
+The SDK batches events in memory and sends them on a schedule. Call `ComifySDK.flush` to immediately dispatch all buffered events — useful before a page unload, logout, or process exit.
+
+```typescript
+// Flush before the user navigates away
+window.addEventListener('beforeunload', () => {
+  ComifySDK.flush();
+});
+```
 
 ## React Integration
 

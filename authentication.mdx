@@ -1,7 +1,7 @@
 ---
-title: "Authenticate with the Comify Events SDK"
+title: "Authentication — API Keys and Permissions in Comify"
 sidebarTitle: "Authentication"
-description: "Learn how to generate, use, and rotate Comify API keys to authenticate SDK calls and direct HTTP requests securely."
+description: "Learn how to generate, scope, and rotate Comify API keys to securely authenticate SDK calls and direct REST API requests from any environment."
 ---
 
 Comify uses API keys to authenticate every request made through the SDK or directly to the REST API. Each API key is scoped to a specific set of permissions, so you can issue least-privilege keys for each environment or service that integrates with Comify.
@@ -19,6 +19,8 @@ Your API keys live in the Comify dashboard. Follow these steps to generate one.
   </Step>
   <Step title="Copy the key">
     Your key is shown only once at creation time. Copy it immediately and store it in a secure location such as a secrets manager or environment variable.
+
+    API keys follow the format `proj_live_xxxxxxxxxxxxxxxxxxxx` for production keys and `proj_test_xxxxxxxxxxxxxxxxxxxx` for test-environment keys. Use test keys during development to keep your production event data clean.
   </Step>
 </Steps>
 
@@ -48,7 +50,7 @@ If you're calling the Comify REST API directly without the SDK, include your API
 
 ```http
 POST https://api.comify.io/v1/events/capture
-Authorization: Bearer YOUR_API_KEY
+Authorization: Bearer proj_live_xxxxxxxxxxxxxxxxxxxx
 Content-Type: application/json
 
 {
@@ -63,7 +65,7 @@ The same header format applies to all Comify API endpoints:
 
 ```bash
 curl -X POST https://api.comify.io/v1/events/capture \
-  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Authorization: Bearer proj_live_xxxxxxxxxxxxxxxxxxxx" \
   -H "Content-Type: application/json" \
   -d '{"event": "page_viewed", "properties": {"path": "/pricing"}}'
 ```

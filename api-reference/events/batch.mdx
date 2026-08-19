@@ -1,5 +1,5 @@
 ---
-title: "POST /v1/events/batch — Capture Events in Bulk"
+title: "POST /v1/events/batch — Batch Capture Multiple Events"
 sidebarTitle: "Batch Events"
 description: "Send up to 500 events in a single HTTP request to minimize network overhead, maximize capture throughput, and handle partial failures gracefully."
 ---
@@ -176,3 +176,13 @@ A successful request returns HTTP `200 OK`. The batch endpoint uses **partial su
 
   Batches that exceed the 500-event or 1 MB limits are rejected entirely with a `400 Bad Request`. Events that exceed the per-event property limits are individually rejected and reported in `data.errors`.
 </Note>
+
+## Error Responses
+
+| HTTP Status | Error Code | Description |
+|---|---|---|
+| `400 Bad Request` | `INVALID_PAYLOAD` | The `events` array is missing, empty, or exceeds 500 events, or the total payload exceeds 1 MB |
+| `401 Unauthorized` | `UNAUTHORIZED` | No API key provided or the key is malformed |
+| `401 Unauthorized` | `INVALID_API_KEY` | The API key does not exist or has been revoked |
+| `403 Forbidden` | `FORBIDDEN` | The API key is valid but lacks permission to capture events |
+| `429 Too Many Requests` | `RATE_LIMITED` | You have exceeded your plan's request rate limit |
