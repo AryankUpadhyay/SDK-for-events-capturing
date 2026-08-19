@@ -1,0 +1,120 @@
+---
+title: "Comify Events REST API Reference Overview"
+sidebarTitle: "Overview"
+description: "Explore the Comify Events REST API — capture, query, and manage events from any HTTP client with predictable JSON requests and responses."
+---
+
+The Comify Events REST API lets you capture, query, and manage events from any HTTP client. All requests go to `https://api.comify.io` and follow predictable RESTful conventions with JSON request and response bodies.
+
+## Base URL
+
+All API endpoints share the following base URL:
+
+```
+https://api.comify.io
+```
+
+## API Versioning
+
+The current API version is `v1`. The version prefix is included in every endpoint path, for example:
+
+```
+https://api.comify.io/v1/events/capture
+```
+
+When breaking changes are introduced, a new version will be released under a separate prefix (e.g., `v2`). The previous version remains available during a deprecation window, and you will be notified in advance via email and the changelog.
+
+## Request Format
+
+All request bodies must be valid JSON. Include the `Content-Type: application/json` header on every request that sends a body (POST, PUT, PATCH). GET requests use query parameters only.
+
+```bash
+curl -X POST https://api.comify.io/v1/events/capture \
+  -H 'Authorization: Bearer YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{ "event": "page_viewed" }'
+```
+
+## Response Format
+
+Every successful response is wrapped in a standard envelope:
+
+```json
+{
+  "success": true,
+  "data": { "..." : "..." },
+  "meta": {
+    "requestId": "req_abc123",
+    "timestamp": "2024-01-15T10:30:00Z"
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `success` | boolean | `true` for all non-error responses |
+| `data` | object | The resource or result payload |
+| `meta.requestId` | string | Unique ID for this request — include in support tickets |
+| `meta.timestamp` | string | Server time the response was generated (ISO 8601) |
+
+## Error Response Format
+
+When a request fails, the `success` flag is `false` and an `error` object replaces `data`:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "INVALID_PAYLOAD",
+    "message": "Event name must be a non-empty string",
+    "details": {}
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `error.code` | string | Machine-readable error code |
+| `error.message` | string | Human-readable explanation |
+| `error.details` | object | Optional field-level validation details |
+
+Common error codes include `INVALID_PAYLOAD`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `RATE_LIMITED`, and `INTERNAL_ERROR`.
+
+## Rate Limits
+
+Rate limits are enforced per API key on a per-second basis. Every response includes the following headers so you can track your usage:
+
+| Header | Description |
+|---|---|
+| `X-RateLimit-Limit` | Maximum requests allowed in the current window |
+| `X-RateLimit-Remaining` | Requests remaining in the current window |
+| `X-RateLimit-Reset` | Unix timestamp (seconds) when the window resets |
+
+Your plan determines the baseline limit:
+
+| Plan | Requests per second |
+|---|---|
+| Free | 100 |
+| Pro | 1,000 |
+| Enterprise | Custom |
+
+When you exceed your rate limit, the API returns a `429 Too Many Requests` response. Implement exponential back-off and retry logic in your client, or use the [batch endpoint](/api-reference/events/batch) to consolidate multiple events into a single request.
+
+## SDKs
+
+Prefer working in code? Use one of the official Comify SDKs instead of calling the REST API directly. Each SDK handles authentication, batching, retries, and session management out of the box.
+
+<CardGroup cols={2}>
+  <Card title="JavaScript SDK" icon="js" href="/guides/javascript">
+    Capture events from browsers, Node.js, and server-side JavaScript with the official JS SDK.
+  </Card>
+  <Card title="Python SDK" icon="python" href="/guides/python">
+    Integrate event tracking into Django, Flask, FastAPI, or any Python application.
+  </Card>
+  <Card title="iOS SDK" icon="apple" href="/guides/mobile">
+    Track user events in Swift and Objective-C iOS applications with automatic session handling.
+  </Card>
+  <Card title="Android SDK" icon="android" href="/guides/mobile">
+    Capture events from Kotlin and Java Android apps with built-in offline buffering.
+  </Card>
+</CardGroup>

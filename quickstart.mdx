@@ -1,47 +1,81 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with Comify Events SDK"
+sidebarTitle: "Quickstart"
+description: "Install the Comify Events SDK, initialize it with your API key, and capture your first real-time event in under five minutes."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
-
-## Prerequisites
-
-Before you begin, you must have:
-
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
+This guide walks you through everything you need to send your first event with the Comify Events SDK. By the end, you will have the SDK installed, authenticated, and actively capturing events that appear live in your Comify dashboard.
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+  <Step title="Create an account">
+    Sign up for a free Comify account at [app.comify.io](https://app.comify.io). Once you're logged in, navigate to **Dashboard → Settings → API Keys** to generate your first API key. Copy the key and keep it somewhere safe — you'll need it in the next step.
 
-    ```bash
-    npm install your-package
-    ```
+    <Note>
+      Keep your API key secret. Never commit it directly to source control. Use environment variables or a secrets manager to inject it at runtime.
+    </Note>
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+  <Step title="Install the SDK">
+    Add `@comify/events-sdk` to your project with your preferred package manager.
 
-    ```bash
-    your-cli init
-    ```
+    <CodeGroup>
+      ```bash npm
+      npm install @comify/events-sdk
+      ```
+
+      ```bash yarn
+      yarn add @comify/events-sdk
+      ```
+
+      ```bash pnpm
+      pnpm add @comify/events-sdk
+      ```
+    </CodeGroup>
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+  <Step title="Initialize the SDK">
+    Import and initialize the SDK once at the entry point of your application. Pass your API key in the configuration object. All subsequent calls to `capture`, `identify`, and other SDK methods will use this configuration automatically.
 
-    ```bash
-    your-cli start
+    ```javascript
+    import ComifySDK from '@comify/events-sdk';
+
+    ComifySDK.init({
+      apiKey: process.env.COMIFY_API_KEY,
+    });
     ```
+
+    <Tip>
+      Store your API key in an environment variable such as `COMIFY_API_KEY` so it stays out of your codebase and is easy to rotate.
+    </Tip>
+  </Step>
+  <Step title="Capture your first event">
+    Call `ComifySDK.capture()` with a descriptive event name and any properties you want to attach. Event names should be concise, lowercase, and use underscores as separators.
+
+    ```javascript
+    ComifySDK.capture('user_signed_up', {
+      plan: 'free',
+      referral_source: 'organic',
+    });
+    ```
+
+    You can call `capture()` from anywhere in your application — inside route handlers, UI callbacks, background jobs, or webhook processors. Each call creates an independent event record.
+  </Step>
+  <Step title="Verify in the dashboard">
+    Open your Comify dashboard and navigate to **Events → Live Feed**. Your event should appear within a few seconds of being captured.
+
+    <Note>
+      Events are batched automatically and flushed on a short interval. If you need immediate delivery — for example, before a page unload or process exit — call `ComifySDK.flush()` to force an instant send.
+    </Note>
   </Step>
 </Steps>
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+## What's next?
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>
+Now that you've captured your first event, explore the platform-specific SDK guides or dive deeper into the REST API.
+
+<CardGroup cols={2}>
+  <Card title="JavaScript SDK" icon="js" href="/guides/javascript">
+    Full reference for the JavaScript and TypeScript SDK, including browser and Node.js setup.
+  </Card>
+  <Card title="Python SDK" icon="python" href="/guides/python">
+    Integrate Comify Events into Django, Flask, FastAPI, or any Python application.
+  </Card>
+</CardGroup>

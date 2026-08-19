@@ -1,0 +1,167 @@
+---
+title: "Server-Side Event Capture with Comify SDK"
+sidebarTitle: "Server-Side"
+description: "Capture backend events — payments, subscription changes, job completions — server-side with Comify to ensure accuracy and bypass client-side limitations."
+---
+
+Server-side event capture lets you track backend events — purchases, subscription changes, API usage — without relying on client-side code. Because the event originates on your server, it carries authoritative data that the browser never has access to: payment processor confirmations, fraud scores, internal order IDs, and enriched user attributes. Server-side capture is also immune to ad blockers and browser privacy restrictions, making it the most reliable way to ensure critical business events reach Comify every time.
+
+## When to Capture Server-Side
+
+Choose server-side capture whenever accuracy, security, or data completeness matters more than convenience.
+
+<CardGroup cols={2}>
+  <Card title="Sensitive Events" icon="shield-halved">
+    Payments, refunds, fraud checks, and subscription changes must be recorded from your server where the transaction is authoritative. Never trust the client to self-report financial events.
+  </Card>
+  <Card title="Backend Workflows" icon="gears">
+    Job completions, email sends, webhook receipts, and scheduled tasks have no browser context at all. Server-side capture is the only option for these events.
+  </Card>
+  <Card title="Enriched Data" icon="database">
+    Your server has access to data the client never sees — internal user tiers, risk scores, account flags, and database-level metadata. Attach that context at capture time.
+  </Card>
+  <Card title="Ad Blocker Bypass" icon="ban">
+    Client-side SDKs are routinely blocked by privacy tools. Capturing events from your server guarantees 100% delivery for the actions that matter most to your business.
+  </Card>
+</CardGroup>
+
+## Node.js Example
+
+The Node.js server SDK is a separate entry point optimised for long-lived server processes. Initialize it once at startup and reuse the instance across your entire application.
+
+```javascript
+const { ComifySDK } = require('@comify/events-sdk/node');
+
+const sdk = ComifySDK.init({ apiKey: process.env.COMIFY_API_KEY });
+
+async function handlePayment(userId, order) {
+  // Process the payment first — only capture if it succeeds
+  await processPayment(order);
+
+  sdk.capture('payment_processed', {
+    userId,
+    orderId: order.id,
+    amount: order.total,
+    currency: order.currency,
+    paymentMethod: order.paymentMethod,
+  });
+}
+```
+
+For high-throughput services, use the batch API to send multiple events in a single HTTP request and reduce outbound connection overhead:
+
+```javascript
+const { ComifySDK } = require('@comify/events-sdk/node');
+
+const sdk = ComifySDK.init({
+  apiKey: process.env.COMIFY_API_KEY,
+  flushAt: 50,       // send when 50 events are buffered
+  flushInterval: 5000, // or every 5 seconds, whichever comes first
+});
+```
+
+<Tip>
+  Enable batch mode (`flushAt` + `flushInterval`) whenever your service processes more than a few dozen events per second. Batching dramatically reduces the number of outbound HTTPS connections and improves both throughput and latency on the Comify ingestion side.
+</Tip>
+
+## Python Example
+
+The Python SDK works identically on the server side. Capture events after your business logic completes to ensure you only record actions that actually succeeded.
+
+```python
+from comify import ComifySDK
+
+sdk = ComifySDK(api_key='YOUR_API_KEY')
+
+def handle_subscription_change(user_id: str, new_plan: str, old_plan: str):
+    # Apply the change in your database first
+    update_user_plan(user_id, new_plan)
+
+    sdk.capture(
+        event='subscription_changed',
+        user_id=user_id,
+        properties={
+            'old_plan': old_plan,
+            'new_plan': new_plan,
+            'upgraded': new_plan > old_plan,
+        }
+    )
+```
+
+Call `sdk.flush()` before your worker or script process exits to drain any remaining buffered events:
+
+```python
+import atexit
+atexit.register(sdk.flush)
+```
+
+## Direct REST API
+
+If your backend language doesn't have a native Comify SDK, use the REST API directly. Any HTTP client works — all you need is your API key and a JSON body.
+
+### Single Event
+
+```bash
+curl -X POST https://api.comify.io/v1/events/capture \
+  -H 'Authorization: Bearer YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "event": "order_shipped",
+    "userId": "user_123",
+    "properties": {
+      "orderId": "ord_456",
+      "carrier": "fedex",
+      "trackingNumber": "7489234908"
+    }
+  }'
+```
+
+### Batch Events
+
+Send up to 1,000 events in a single request using the batch endpoint to minimize network round trips.
+
+```bash
+curl -X POST https://api.comify.io/v1/events/batch \
+  -H 'Authorization: Bearer YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "events": [
+      {
+        "event": "invoice_created",
+        "userId": "user_123",
+        "properties": { "invoiceId": "inv_001", "amount": 99.00 }
+      },
+      {
+        "event": "invoice_paid",
+        "userId": "user_123",
+        "properties": { "invoiceId": "inv_001", "paidAt": "2024-06-01T12:00:00Z" }
+      }
+    ]
+  }'
+```
+
+<Warning>
+  Never log your API key to stdout, application logs, or error trackers. If your key is exposed, rotate it immediately from the Comify dashboard. Treat it like a password — store it only in environment variables or a secrets manager such as AWS Secrets Manager, HashiCorp Vault, or GCP Secret Manager.
+</Warning>
+
+### Response Format
+
+A successful capture returns HTTP `200` with a confirmation body:
+
+```json
+{
+  "status": "ok",
+  "received": 1
+}
+```
+
+On error, the API returns a `4xx` or `5xx` status with a descriptive message:
+
+```json
+{
+  "error": "invalid_api_key",
+  "message": "The provided API key is not valid or has been revoked."
+}
+```
+
+Implement exponential back-off and retry logic in your server-side code to handle transient `5xx` errors without losing events.

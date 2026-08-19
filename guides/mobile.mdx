@@ -1,0 +1,205 @@
+---
+title: "Mobile SDK Guide for iOS and Android"
+sidebarTitle: "Mobile"
+description: "Instrument your iOS (Swift) and Android (Kotlin/Java) apps with Comify's native mobile SDKs to capture real-time events and user sessions."
+---
+
+Comify provides native SDKs for both iOS and Android, built to feel natural in each platform's ecosystem. The iOS SDK is written in Swift with Objective-C compatibility, while the Android SDK targets Kotlin with full Java interoperability. Both SDKs handle session management, offline event buffering, and automatic retry so your event data stays intact even when users lose connectivity.
+
+<Tabs>
+  <Tab title="iOS">
+    ## Installation
+
+    Add the Comify iOS SDK to your project using Swift Package Manager. In Xcode, go to **File → Add Package Dependencies** and enter the repository URL:
+
+    ```
+    https://github.com/comify/comify-ios-sdk
+    ```
+
+    Select the latest release version and add the `ComifySDK` library to your app target.
+
+    ## Setup
+
+    Initialize Comify in your `AppDelegate` so the SDK is ready before any view controller fires events.
+
+    ```swift
+    import ComifySDK
+
+    @main
+    class AppDelegate: UIResponder, UIApplicationDelegate {
+
+        func application(
+            _ application: UIApplication,
+            didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+        ) -> Bool {
+            Comify.initialize(apiKey: "YOUR_API_KEY")
+            return true
+        }
+    }
+    ```
+
+    If your project uses SwiftUI with the `@main` App protocol, initialize the SDK in your `App` initializer instead:
+
+    ```swift
+    import SwiftUI
+    import ComifySDK
+
+    @main
+    struct MyApp: App {
+        init() {
+            Comify.initialize(apiKey: "YOUR_API_KEY")
+        }
+
+        var body: some Scene {
+            WindowGroup {
+                ContentView()
+            }
+        }
+    }
+    ```
+
+    ## Capturing Events
+
+    Call `Comify.capture` from anywhere in your app — a view controller, a SwiftUI view, or a service class.
+
+    ```swift
+    Comify.capture(event: "screen_viewed", properties: [
+        "screen_name": "HomeScreen",
+        "referrer": "push_notification"
+    ])
+    ```
+
+    Track a user action with richer context:
+
+    ```swift
+    Comify.capture(event: "item_added_to_cart", properties: [
+        "product_id": "prod_88x",
+        "product_name": "Wireless Headphones",
+        "price": 79.99,
+        "quantity": 1
+    ])
+    ```
+
+    ## Identifying Users
+
+    Call `Comify.identify` after a successful sign-in to associate all future events with the authenticated user.
+
+    ```swift
+    Comify.identify(userId: "user_123", traits: [
+        "name": "Jane Doe",
+        "email": "jane@example.com",
+        "plan": "pro"
+    ])
+    ```
+
+    <Note>
+      iOS 17+ requires a privacy manifest (`PrivacyInfo.xcprivacy`) that declares any data your app collects. Add entries for the user identifiers and event properties you send to Comify. See Apple's [privacy manifest documentation](https://developer.apple.com/documentation/bundleresources/privacy_manifest_files) for the required format. Failure to include the manifest may result in App Store review rejection.
+    </Note>
+  </Tab>
+
+  <Tab title="Android">
+    ## Installation
+
+    Add the Comify SDK to your app-level `build.gradle` dependencies:
+
+    ```groovy
+    dependencies {
+        implementation 'io.comify:events-sdk:2.1.0'
+    }
+    ```
+
+    Then sync your Gradle project to download the dependency.
+
+    ## Setup
+
+    Initialize the SDK in your custom `Application` class so it's available before any `Activity` or `Fragment` runs.
+
+    ```kotlin
+    import android.app.Application
+    import io.comify.ComifySDK
+
+    class MyApp : Application() {
+        override fun onCreate() {
+            super.onCreate()
+            ComifySDK.initialize(this, apiKey = "YOUR_API_KEY")
+        }
+    }
+    ```
+
+    Register `MyApp` in your `AndroidManifest.xml`:
+
+    ```xml
+    <application
+        android:name=".MyApp"
+        ... >
+    ```
+
+    ## Capturing Events
+
+    Call `ComifySDK.capture` from any `Activity`, `Fragment`, or ViewModel.
+
+    ```kotlin
+    ComifySDK.capture("button_tapped", mapOf(
+        "button_id" to "checkout_cta",
+        "screen" to "CartScreen"
+    ))
+    ```
+
+    Track a screen transition:
+
+    ```kotlin
+    ComifySDK.capture("screen_viewed", mapOf(
+        "screen_name" to "ProductDetail",
+        "product_id" to productId,
+        "source" to "search_results"
+    ))
+    ```
+
+    ## Identifying Users
+
+    Identify the current user after sign-in so their events are grouped correctly in Comify.
+
+    ```kotlin
+    ComifySDK.identify(
+        userId = "user_456",
+        traits = mapOf(
+            "name" to "John Smith",
+            "email" to "john@example.com",
+            "plan" to "enterprise"
+        )
+    )
+    ```
+
+    For Java projects, the SDK exposes the same API via static methods:
+
+    ```java
+    import io.comify.ComifySDK;
+    import java.util.HashMap;
+
+    HashMap<String, Object> traits = new HashMap<>();
+    traits.put("name", "John Smith");
+    traits.put("plan", "enterprise");
+
+    ComifySDK.identify("user_456", traits);
+    ```
+  </Tab>
+</Tabs>
+
+## Automatic Event Collection
+
+Both the iOS and Android SDKs automatically track a baseline set of events with no extra code. You can enable or disable individual categories in your `init` config.
+
+<CardGroup cols={2}>
+  <Card title="App Open / Close" icon="mobile">
+    Fired when the app moves to the foreground or background, giving you accurate session length and DAU/MAU metrics without any manual instrumentation.
+  </Card>
+  <Card title="Screen Views (Opt-In)" icon="eye">
+    Automatically captures screen or activity transitions when enabled. Pair with manual `capture` calls to add contextual properties to auto-tracked views.
+  </Card>
+  <Card title="Push Notification Opens" icon="bell">
+    Records when a user taps a push notification to open the app, including the notification ID and campaign metadata so you can measure push engagement.
+  </Card>
+  <Card title="Crash Reports" icon="triangle-exclamation">
+    Captures unhandled exceptions and ANRs (Android) or crashes (iOS) as Comify events, letting you correlate crashes with the user actions that preceded them.
+  </Card>
+</CardGroup>

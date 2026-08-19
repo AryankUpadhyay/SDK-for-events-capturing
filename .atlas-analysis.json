@@ -1,0 +1,108 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "Comify Events SDK",
+  "projectDescription": "A cross-platform SDK for capturing and streaming real-time events from any application or platform.",
+  "theme": "luma",
+  "primaryColor": "#ef7025",
+  "lightColor": "#eec9bc",
+  "darkColor": "#4fa1ab",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "authentication"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/events",
+              "concepts/sessions",
+              "concepts/batching"
+            ]
+          },
+          {
+            "group": "SDK Guides",
+            "pages": [
+              "guides/javascript",
+              "guides/python",
+              "guides/mobile",
+              "guides/server-side"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/options",
+              "configuration/environments"
+            ]
+          },
+          {
+            "group": "Troubleshooting",
+            "pages": [
+              "troubleshooting/faq",
+              "troubleshooting/errors"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api-reference/overview",
+              "api-reference/authentication"
+            ]
+          },
+          {
+            "group": "Events",
+            "pages": [
+              "api-reference/events/capture",
+              "api-reference/events/batch",
+              "api-reference/events/list"
+            ]
+          },
+          {
+            "group": "Sessions",
+            "pages": [
+              "api-reference/sessions/create",
+              "api-reference/sessions/end"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Real-time event capture from any platform",
+    "Cross-platform SDK support (JavaScript, Python, mobile)",
+    "Automatic batching and retry logic",
+    "Session tracking and management",
+    "Configurable event schemas",
+    "Low-latency event streaming",
+    "Offline queuing with beacon fallback",
+    "Simple one-line initialization"
+  ],
+  "publicApiSurface": [
+    "ComifySDK.init(config)",
+    "ComifySDK.capture(eventName, properties)",
+    "ComifySDK.identify(userId, traits)",
+    "ComifySDK.startSession()",
+    "ComifySDK.endSession()",
+    "ComifySDK.flush()",
+    "ComifySDK.setProperty(key, value)",
+    "POST /v1/events/capture",
+    "POST /v1/events/batch",
+    "POST /v1/sessions/create",
+    "PUT /v1/sessions/:id/end",
+    "GET /v1/events"
+  ]
+}

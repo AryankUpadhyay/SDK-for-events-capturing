@@ -1,0 +1,154 @@
+---
+title: "Configure the Comify Events SDK Across Environments"
+sidebarTitle: "Environments"
+description: "Learn how to configure separate API keys, disable capture in tests, proxy requests, and toggle debug mode for each deployment environment."
+---
+
+Most applications run in at least three environments — development, staging, and production — and each one needs a different Comify configuration. Using separate API keys per environment keeps your data clean, lets you experiment safely without affecting production metrics, and makes it easy to disable or proxy capture in contexts where you don't want live data flowing.
+
+## Separate API keys per environment
+
+The recommended approach is to create one Comify project per environment in the dashboard, then read the corresponding API key from an environment variable at runtime. This way your code never changes between deployments; only the environment variables do.
+
+```javascript
+const sdk = ComifySDK.init({
+  apiKey: process.env.COMIFY_API_KEY, // resolved per environment
+});
+```
+
+Store each key in the appropriate environment file for your platform:
+
+<Tabs>
+  <Tab title="Node.js .env">
+    ```bash
+    # .env.production
+    COMIFY_API_KEY=prod_live_xxxxxxxxxxxx
+
+    # .env.staging
+    COMIFY_API_KEY=staging_live_xxxxxxxxxxxx
+
+    # .env.development
+    COMIFY_API_KEY=dev_live_xxxxxxxxxxxx
+    ```
+
+    Load variables at startup with a library like [`dotenv`](https://github.com/motdotla/dotenv):
+
+    ```javascript
+    import 'dotenv/config';
+    import { ComifySDK } from '@comify/events-sdk';
+
+    ComifySDK.init({
+      apiKey: process.env.COMIFY_API_KEY,
+    });
+    ```
+  </Tab>
+  <Tab title="Python .env">
+    ```bash
+    # .env.production
+    COMIFY_API_KEY=prod_live_xxxxxxxxxxxx
+
+    # .env.staging
+    COMIFY_API_KEY=staging_live_xxxxxxxxxxxx
+
+    # .env.development
+    COMIFY_API_KEY=dev_live_xxxxxxxxxxxx
+    ```
+
+    Load variables using [`python-dotenv`](https://pypi.org/project/python-dotenv/):
+
+    ```python
+    from dotenv import load_dotenv
+    import os
+    from comify_sdk import ComifySDK
+
+    load_dotenv()  # loads the correct .env file for the environment
+
+    ComifySDK.init({
+        "api_key": os.environ["COMIFY_API_KEY"],
+    })
+    ```
+  </Tab>
+  <Tab title="Next.js">
+    Next.js automatically loads `.env.local`, `.env.development`, `.env.staging`, and `.env.production` based on `NODE_ENV`. Prefix browser-exposed variables with `NEXT_PUBLIC_`:
+
+    ```bash
+    # .env.production
+    NEXT_PUBLIC_COMIFY_API_KEY=prod_live_xxxxxxxxxxxx
+
+    # .env.development
+    NEXT_PUBLIC_COMIFY_API_KEY=dev_live_xxxxxxxxxxxx
+    ```
+
+    Initialize in your app entry point:
+
+    ```javascript
+    // app/layout.tsx (or _app.tsx for Pages Router)
+    import { ComifySDK } from '@comify/events-sdk';
+
+    ComifySDK.init({
+      apiKey: process.env.NEXT_PUBLIC_COMIFY_API_KEY,
+    });
+    ```
+
+    <Note>
+      For server-side capture in Next.js API routes or Server Actions, omit the `NEXT_PUBLIC_` prefix so the key is never included in the client bundle.
+    </Note>
+  </Tab>
+</Tabs>
+
+<Warning>
+  Never commit API keys to source control. Add `.env`, `.env.local`, `.env.production`, and any other secret-containing files to your `.gitignore`. If a key is accidentally exposed, rotate it immediately from the **Settings → API Keys** page in the Comify dashboard.
+</Warning>
+
+## Disabling capture in tests
+
+Automated tests that exercise code paths with `ComifySDK.capture()` calls will send real events to the server unless you explicitly disable the SDK. Set `disabled: true` to make all SDK calls no-ops during test runs:
+
+```javascript
+ComifySDK.init({
+  apiKey: process.env.COMIFY_API_KEY,
+  disabled: process.env.NODE_ENV === 'test',
+});
+```
+
+This pattern requires zero test-specific mocking — the SDK accepts every call and discards it silently, so your application code runs as normal without network side effects.
+
+## Using a proxy endpoint
+
+When running the SDK in a browser, the `apiKey` value is visible in the network tab. If you want to keep your key out of client-side bundles, route event traffic through a backend proxy that injects the key server-side. Point the SDK at your proxy using the `endpoint` option:
+
+```javascript
+ComifySDK.init({
+  apiKey: process.env.COMIFY_API_KEY,
+  endpoint: '/api/comify-proxy', // your backend route
+});
+```
+
+Your backend route forwards requests to `https://api.comify.io` and attaches the real API key. Here is a minimal nginx proxy configuration:
+
+```nginx
+location /api/comify-proxy/ {
+    proxy_pass https://api.comify.io/;
+    proxy_set_header Authorization "Bearer $COMIFY_API_KEY";
+    proxy_set_header Content-Type "application/json";
+}
+```
+
+Replace `$COMIFY_API_KEY` with your key using nginx's `set` directive or an environment variable loaded at startup. With this setup, the browser SDK sends requests to `/api/comify-proxy/v1/events/batch` and never sees the real key.
+
+## Debug mode per environment
+
+Enable `debug: true` in development and staging to log all captured events, flush activity, and configuration warnings to the console. Disable it unconditionally in production:
+
+```javascript
+ComifySDK.init({
+  apiKey: process.env.COMIFY_API_KEY,
+  debug: process.env.NODE_ENV !== 'production',
+});
+```
+
+In debug mode the SDK prints each event name, its properties, and the HTTP response status for every flush. This makes it easy to confirm events are being captured and sent correctly without opening the Comify dashboard.
+
+<Tip>
+  Regularly rotate your API keys to limit exposure from any accidental leaks. Visit the [authentication guide](/authentication) to learn how to generate new keys and revoke old ones without downtime.
+</Tip>

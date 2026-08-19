@@ -1,0 +1,84 @@
+---
+title: "REST API Authentication for Comify Events"
+sidebarTitle: "Authentication"
+description: "Learn how to authenticate every Comify Events API request using Bearer tokens, understand API key formats, and keep your credentials secure."
+---
+
+All Comify API requests require authentication via an API key passed in the `Authorization` header. Without a valid key, every endpoint returns a `401 Unauthorized` response regardless of the request payload.
+
+## Authorization Header
+
+Include your API key as a Bearer token in the `Authorization` header of every request:
+
+```
+Authorization: Bearer YOUR_API_KEY
+```
+
+### cURL Example
+
+```bash
+curl https://api.comify.io/v1/events \
+  -H 'Authorization: Bearer YOUR_API_KEY'
+```
+
+Replace `YOUR_API_KEY` with the key you generate in the Comify dashboard. The header must be present on every request — there is no cookie-based or session-based authentication for the REST API.
+
+## API Key Format
+
+Comify API keys follow a predictable format so you can distinguish environments at a glance:
+
+| Prefix | Environment | Example |
+|---|---|---|
+| `proj_live_` | Production | `proj_live_a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6` |
+| `proj_test_` | Test / Sandbox | `proj_test_a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6` |
+
+Each key consists of the environment prefix followed by exactly 32 alphanumeric characters. Test keys send data to an isolated sandbox and do not affect your production event stream or billing.
+
+<Tip>
+  Use `proj_test_` keys in your development and staging environments to keep test events out of your production analytics.
+</Tip>
+
+## Obtaining an API Key
+
+<Steps>
+  <Step title="Log in to the Comify dashboard">
+    Navigate to [app.comify.io](https://app.comify.io) and sign in to your account.
+  </Step>
+  <Step title="Open Settings">
+    Click your project name in the top navigation bar, then select **Settings** from the dropdown menu.
+  </Step>
+  <Step title="Go to API Keys">
+    In the left sidebar, click **API Keys** under the Developers section.
+  </Step>
+  <Step title="Create a new API key">
+    Click **Create API Key**, give it a descriptive name (e.g., `production-backend` or `staging-web`), and click **Generate**.
+  </Step>
+  <Step title="Copy and store your key securely">
+    The full key is shown only once. Copy it immediately and store it in your secrets manager or environment variables. You cannot retrieve the raw key after closing this dialog.
+  </Step>
+</Steps>
+
+## Authentication Errors
+
+| HTTP Status | Error Code | Cause |
+|---|---|---|
+| `401 Unauthorized` | `UNAUTHORIZED` | No `Authorization` header provided, or the header is malformed |
+| `401 Unauthorized` | `INVALID_API_KEY` | The API key does not exist or has been revoked |
+| `403 Forbidden` | `FORBIDDEN` | The API key is valid but lacks permission for the requested resource |
+
+All authentication errors follow the [standard error envelope](/api-reference/overview#error-response-format):
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "INVALID_API_KEY",
+    "message": "The provided API key is invalid or has been revoked",
+    "details": {}
+  }
+}
+```
+
+<Warning>
+  Never commit API keys to version control. Use environment variables or a secrets manager such as AWS Secrets Manager, HashiCorp Vault, or Doppler. If a key is accidentally exposed, revoke it immediately from the Comify dashboard and generate a replacement.
+</Warning>

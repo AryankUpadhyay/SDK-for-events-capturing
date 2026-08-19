@@ -1,0 +1,99 @@
+---
+title: "Understanding Events in Comify SDK"
+sidebarTitle: "Events"
+description: "Learn what events are, how they are structured, and best practices for naming and properties in the Comify Events SDK."
+---
+
+Events are the core unit of data in the Comify Events SDK. Every time something meaningful happens in your application — a button click, a page view, a completed purchase — you capture it as a timestamped record that Comify stores and makes available for analysis. Each event carries a name, an optional set of properties, and metadata the SDK attaches automatically, giving you a complete picture of user activity across every platform you instrument.
+
+## Event anatomy
+
+A fully resolved event object looks like this after the SDK enriches it with session and versioning metadata:
+
+```json
+{
+  "event": "purchase_completed",
+  "userId": "user_abc123",
+  "timestamp": "2024-01-15T10:30:00Z",
+  "properties": {
+    "amount": 49.99,
+    "currency": "USD",
+    "product_id": "prod_xyz"
+  },
+  "sessionId": "sess_def456",
+  "sdkVersion": "2.1.0"
+}
+```
+
+## Event fields
+
+<ResponseField name="event" type="string" required>
+  The name of the event. Use a consistent snake\_case verb-noun pattern (e.g., `purchase_completed`, `page_viewed`). This field is the primary identifier used when querying and grouping events.
+</ResponseField>
+
+<ResponseField name="userId" type="string">
+  The identifier of the user who triggered the event. Set automatically after you call `ComifySDK.identify()`. If no identity has been established, this field is omitted and the event is attributed to an anonymous session.
+</ResponseField>
+
+<ResponseField name="timestamp" type="string">
+  An ISO 8601 UTC datetime string recording exactly when the event occurred (e.g., `"2024-01-15T10:30:00Z"`). The SDK sets this automatically at capture time; you can override it by passing `$timestamp` in `properties` only when back-filling historical data.
+</ResponseField>
+
+<ResponseField name="properties" type="object">
+  A free-form object of key-value pairs that describe the event in detail. Supported value types are string, number, boolean, array, and nested object. Property keys must not begin with `$`, which is reserved for Comify internal fields.
+</ResponseField>
+
+<ResponseField name="sessionId" type="string">
+  The identifier of the session this event belongs to. Attached automatically by the SDK — you never need to set this manually. See [Sessions](/concepts/sessions) for full details on how sessions work.
+</ResponseField>
+
+<ResponseField name="sdkVersion" type="string">
+  The version of the Comify Events SDK that captured this event (e.g., `"2.1.0"`). Set automatically by the SDK and useful for debugging version-specific behaviour across a rollout.
+</ResponseField>
+
+## Event naming conventions
+
+Consistent event names make your data easier to query and share across teams. Follow these conventions when you define new events:
+
+- **Use snake\_case** — all lowercase letters, words separated by underscores.
+- **Use a verb-noun pattern** — start with an action verb that describes what happened, followed by the object it acted on.
+- **Be specific** — prefer `checkout_step_completed` over a vague `step_done`.
+- **Stay consistent across platforms** — if the same action can happen on web and mobile, use the same event name on both so your data joins cleanly.
+
+| Good ✅ | Avoid ❌ |
+|---|---|
+| `page_viewed` | `PageView`, `pageview`, `page-view` |
+| `button_clicked` | `click`, `btnClick`, `ButtonClicked` |
+| `purchase_completed` | `buy`, `PurchaseDone`, `purchase-complete` |
+| `form_submitted` | `submit`, `formSubmit`, `Form_Submit` |
+
+<Tip>
+  Define a shared event taxonomy document for your team and link to it from your codebase. Enforcing a single naming convention from the start prevents fragmented data that's hard to reconcile later — especially once you're tracking across web, iOS, and Android simultaneously.
+</Tip>
+
+## Property types
+
+The `properties` object accepts values of the following types:
+
+| Type | Example |
+|---|---|
+| `string` | `"currency": "USD"` |
+| `number` | `"amount": 49.99` |
+| `boolean` | `"is_trial": true` |
+| `array` | `"tags": ["sale", "featured"]` |
+| `object` | `"address": { "city": "Berlin", "country": "DE" }` |
+
+Nest objects no more than two levels deep. Deeply nested structures can make downstream querying significantly more complex and may be flattened depending on your destination integrations.
+
+## Reserved properties
+
+<Warning>
+  The following property names are reserved by Comify and are set automatically by the SDK. Do **not** use them as custom property keys — any values you supply will be silently overwritten.
+
+  - `$timestamp` — event capture time in ISO 8601 UTC
+  - `$sessionId` — identifier of the active session
+  - `$sdkVersion` — version string of the SDK in use
+  - `$userId` — resolved user identifier from the last `identify()` call
+
+  All reserved properties are prefixed with `$`. To avoid collisions, never prefix your own property keys with `$`.
+</Warning>

@@ -1,0 +1,74 @@
+---
+title: "Comify Events SDK: Configuration Options Reference"
+sidebarTitle: "Options"
+description: "Explore every configuration option available in ComifySDK.init() to tune batching, session handling, debug logging, and more for any environment."
+---
+
+Pass a configuration object to `ComifySDK.init()` to control how the SDK behaves across your application. Every option except `apiKey` is optional and falls back to a sensible default, so you can start with a minimal setup and tune things as your needs grow.
+
+## Full configuration example
+
+```javascript
+ComifySDK.init({
+  apiKey: 'YOUR_API_KEY',         // required
+  appVersion: '1.0.0',
+  endpoint: 'https://api.comify.io',
+  batchSize: 20,
+  batchInterval: 5000,
+  maxQueueSize: 500,
+  sessionTimeout: 1800000,
+  autoFlushOnExit: true,
+  debug: false,
+  disabled: false,
+});
+```
+
+## Configuration reference
+
+<ParamField body="apiKey" type="string" required>
+  Your Comify project API key. Every request to the Comify API is authenticated with this key. Retrieve it from the **Settings → API Keys** page in the Comify dashboard.
+</ParamField>
+
+<ParamField body="appVersion" type="string">
+  The version string for your application (for example, `"2.4.1"`). When set, this value is attached to every captured event, making it straightforward to filter events by release in the dashboard.
+</ParamField>
+
+<ParamField body="endpoint" type="string" default="https://api.comify.io">
+  The base URL the SDK sends events to. Override this when you want to route traffic through your own backend proxy — for example, to keep your API key out of client-side bundles. See the [Environments guide](/configuration/environments) for a proxy setup walkthrough.
+</ParamField>
+
+<ParamField body="batchSize" type="number" default="20">
+  The maximum number of events accumulated in the local queue before the SDK automatically flushes them to the server. Lower this value if individual events are large; raise it to reduce HTTP request frequency on high-volume services.
+</ParamField>
+
+<ParamField body="batchInterval" type="number" default="5000">
+  How often (in milliseconds) the SDK flushes buffered events on a timer, regardless of whether `batchSize` has been reached. Set to `0` to disable interval-based flushing and rely solely on size-based flushing or manual calls to `ComifySDK.flush()`.
+</ParamField>
+
+<ParamField body="maxQueueSize" type="number" default="500">
+  The maximum number of events the in-memory queue can hold. If the queue reaches this limit before a flush completes, the oldest events are dropped to make room for new ones. Increase this value for bursty workloads, or call `ComifySDK.flush()` more aggressively to keep the queue clear.
+</ParamField>
+
+<ParamField body="sessionTimeout" type="number" default="1800000">
+  The number of milliseconds of inactivity after which the current session is automatically expired. The default is `1800000` (30 minutes). When a session expires, the next captured event starts a new session automatically.
+</ParamField>
+
+<ParamField body="autoFlushOnExit" type="boolean" default="true">
+  When `true`, the SDK registers a process exit handler (or `beforeunload` in browsers) and attempts a final flush of any remaining buffered events before the process terminates. Disable this only if you are managing flush lifecycle manually.
+</ParamField>
+
+<ParamField body="debug" type="boolean" default="false">
+  When `true`, the SDK writes detailed logs to the console for every captured event, flush attempt, and configuration warning. Use this during local development to verify your integration is working correctly.
+</ParamField>
+
+<ParamField body="disabled" type="boolean" default="false">
+  When `true`, the SDK silently drops all calls to `capture()`, `identify()`, `flush()`, and session methods without sending any data to the server. This is the recommended way to prevent events from being sent in test environments.
+</ParamField>
+
+<Tip>
+  Set `disabled: true` in your test environment configuration to prevent test runs from polluting your production or staging event data. Pair it with an environment variable check — for example, `disabled: process.env.NODE_ENV === 'test'` — so it applies automatically without code changes.
+</Tip>
+
+<Note>
+  Enabling `debug: true` causes the SDK to log every captured event, including property values, to the browser or server console. This can expose sensitive user data in log aggregation tools. Never enable debug mode in production.
+</Note>

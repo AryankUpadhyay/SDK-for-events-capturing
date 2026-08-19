@@ -1,0 +1,125 @@
+---
+title: "Comify Events SDK: Error Codes and How to Fix Them"
+sidebarTitle: "Errors"
+description: "Look up every Comify SDK and HTTP error code, understand what triggered it, and follow the step-by-step fix to resolve it quickly."
+---
+
+The Comify SDK surfaces problems in two ways: as thrown exceptions that carry a structured `code` property, and as console warnings when `debug` mode is enabled. Knowing which code you're dealing with and what caused it is the fastest path to a fix. This page covers every HTTP status code the API returns, every SDK-level error code, and the corrective action for each.
+
+## HTTP error codes
+
+These status codes are returned by the Comify API and surfaced by the SDK after a flush attempt fails. The SDK logs the status code and error body when `debug: true` is set.
+
+| Status Code | Error Code | Meaning | Fix |
+|-------------|------------|---------|-----|
+| `400` | `INVALID_PAYLOAD` | The event JSON is malformed or contains unsupported types. | Check that your event name is a non-empty string and that all property values are JSON-serializable (strings, numbers, booleans, or plain objects). Avoid passing `undefined`, circular references, or `Date` objects without converting them to ISO strings first. |
+| `401` | `UNAUTHORIZED` | The API key is missing from the request or is not recognized. | Verify that your `apiKey` value is correct and matches an active key in **Settings → API Keys**. Confirm the `Authorization: Bearer <key>` header is present in the raw request (visible in the network tab or debug logs). |
+| `403` | `FORBIDDEN` | The API key is valid but does not have the `capture` scope required for this operation. | Generate a new API key from the dashboard with the **Event Capture** scope enabled, then update your SDK configuration to use the new key. |
+| `413` | `PAYLOAD_TOO_LARGE` | The batch payload exceeds the 1 MB request size limit. | Reduce the `batchSize` option so fewer events are sent per request, or trim large string values in your event properties. Avoid attaching full HTML documents, stack traces, or binary-encoded data as property values. |
+| `429` | `RATE_LIMITED` | Your API key is sending more than 1,000 requests per second. | Enable batching by setting a `batchSize` greater than `1` and a `batchInterval` that matches your traffic pattern. If you legitimately need a higher rate limit, contact Comify support to discuss plan options. |
+| `500` | `SERVER_ERROR` | Comify encountered an unexpected internal error while processing the request. | The SDK will automatically retry the batch up to 3 times with exponential backoff. If the error persists beyond retries, check [https://status.comify.io](https://status.comify.io) for an active incident. No action is needed on your end unless the incident page shows no impact. |
+
+## SDK error codes
+
+These errors are thrown by the SDK before a network request is made. Catch them where you initialize or call SDK methods.
+
+<AccordionGroup>
+  <Accordion title="SDK_NOT_INITIALIZED">
+    **What happened:** You called `ComifySDK.capture()`, `ComifySDK.identify()`, `ComifySDK.flush()`, or a session method before calling `ComifySDK.init()`.
+
+    **How to fix:** Always call `ComifySDK.init()` once at application startup, before any other SDK call. In module-based apps, place the `init` call in your entry point so it runs before any component or route handler can fire events:
+
+    ```javascript
+    // Entry point — runs before anything else
+    import { ComifySDK } from '@comify/events-sdk';
+
+    ComifySDK.init({
+      apiKey: process.env.COMIFY_API_KEY,
+    });
+
+    // Now safe to capture events anywhere in the app
+    ComifySDK.capture('app_started');
+    ```
+  </Accordion>
+
+  <Accordion title="INVALID_API_KEY_FORMAT">
+    **What happened:** The `apiKey` value you passed to `ComifySDK.init()` does not match the expected format and was rejected before any network request was made.
+
+    **How to fix:** Comify API keys follow this format:
+
+    ```
+    proj_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+    ```
+
+    Keys start with `proj_live_` for production projects and `proj_test_` for test projects, followed by 32 lowercase alphanumeric characters. Retrieve the correct key from **Settings → API Keys** in the dashboard and confirm you are not accidentally passing a placeholder string like `YOUR_API_KEY` or an empty environment variable.
+
+    ```javascript
+    // Correct
+    ComifySDK.init({ apiKey: 'proj_live_a1b2c3d4e5f6...' });
+
+    // Wrong — environment variable is undefined
+    ComifySDK.init({ apiKey: process.env.COMIFY_API_KEY }); // check .env is loaded
+    ```
+  </Accordion>
+
+  <Accordion title="QUEUE_OVERFLOW">
+    **What happened:** The in-memory event queue reached its `maxQueueSize` limit. The SDK dropped the oldest events in the queue to make room for new ones and emitted this error.
+
+    **How to fix:** You have two options depending on the cause:
+
+    - **Increase `maxQueueSize`** if your application legitimately captures a large burst of events before the first flush completes:
+
+    ```javascript
+    ComifySDK.init({
+      apiKey: process.env.COMIFY_API_KEY,
+      maxQueueSize: 2000, // increase from the default of 500
+    });
+    ```
+
+    - **Reduce event frequency** if you are capturing more events than necessary. Review your `capture()` calls to ensure you are only recording meaningful actions rather than high-frequency signals like mouse movements or scroll positions.
+
+    You can also call `ComifySDK.flush()` at predictable high-volume moments (for example, at the end of a batch processing job) to drain the queue before it fills up.
+  </Accordion>
+
+  <Accordion title="FLUSH_FAILED">
+    **What happened:** A manual call to `ComifySDK.flush()` failed after all retry attempts were exhausted. The events in the queue at the time of the flush were dropped.
+
+    **How to fix:** This error almost always indicates a connectivity problem. Check the following:
+
+    1. Confirm the device or server has an active internet connection.
+    2. Check that `api.comify.io` (or your custom `endpoint`) is reachable and not blocked by a firewall or VPN policy.
+    3. If you are using a proxy endpoint, confirm the proxy server is running and forwarding requests correctly.
+    4. Visit [https://status.comify.io](https://status.comify.io) to rule out a Comify service outage.
+
+    ```javascript
+    try {
+      await ComifySDK.flush();
+    } catch (err) {
+      if (err.code === 'FLUSH_FAILED') {
+        console.error('Could not send buffered events — check connectivity.');
+      }
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Enabling debug logging
+
+Add `debug: true` to your `ComifySDK.init()` call to print detailed information about every captured event, flush attempt, retry, and error to the console:
+
+```javascript
+ComifySDK.init({
+  apiKey: process.env.COMIFY_API_KEY,
+  debug: true,
+});
+```
+
+Debug output includes the event name, properties, HTTP status codes, error bodies, and retry counts — everything you need to diagnose a problem without additional tooling.
+
+<Note>
+  For common setup questions — such as why events aren't appearing in the dashboard, how anonymous users are tracked, or how the SDK behaves offline — see the [FAQ page](/troubleshooting/faq).
+</Note>
+
+<Tip>
+  Before opening a support ticket, check [https://status.comify.io](https://status.comify.io) to see if there is an active incident affecting event ingestion or the API. Most `500` and `429` errors during incidents resolve automatically once the incident is cleared.
+</Tip>

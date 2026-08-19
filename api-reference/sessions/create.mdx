@@ -1,0 +1,154 @@
+---
+title: "POST /v1/sessions/create — Create a Tracking Session"
+sidebarTitle: "Create Session"
+description: "Create a Comify tracking session to group related events from a single user interaction, with optional properties and user identity association."
+---
+
+Create a session to group related events from a single user interaction, such as a page visit, app launch, or checkout flow. The SDK manages sessions automatically using `ComifySDK.startSession()`, but you can also create sessions explicitly via the API when building server-side pipelines or custom integrations.
+
+## Endpoint
+
+```
+POST https://api.comify.io/v1/sessions/create
+```
+
+## Request Headers
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token using your Comify API key. Format: `Bearer YOUR_API_KEY`
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`.
+</ParamField>
+
+## Request Body
+
+<ParamField body="userId" type="string">
+  Associate the session with a specific user. If omitted, the session is created as anonymous and can be associated with a user later by calling the [identify](/api-reference/authentication) flow.
+</ParamField>
+
+<ParamField body="properties" type="object">
+  Custom session-level metadata to attach to every event in this session. Useful for capturing environment context at session start — for example, `{ "platform": "web", "locale": "en-US", "app_version": "3.2.1" }`.
+</ParamField>
+
+## Example Request
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.comify.io/v1/sessions/create \
+  -H 'Authorization: Bearer YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "userId": "user_abc123",
+    "properties": {
+      "platform": "web",
+      "locale": "en-US",
+      "app_version": "3.2.1"
+    }
+  }'
+```
+
+```javascript JavaScript
+const response = await fetch('https://api.comify.io/v1/sessions/create', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    userId: 'user_abc123',
+    properties: {
+      platform: 'web',
+      locale: 'en-US',
+      app_version: '3.2.1',
+    },
+  }),
+});
+
+const { data } = await response.json();
+console.log('Session created:', data.sessionId);
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    'https://api.comify.io/v1/sessions/create',
+    headers={
+        'Authorization': 'Bearer YOUR_API_KEY',
+        'Content-Type': 'application/json',
+    },
+    json={
+        'userId': 'user_abc123',
+        'properties': {
+            'platform': 'web',
+            'locale': 'en-US',
+            'app_version': '3.2.1',
+        },
+    }
+)
+
+data = response.json()['data']
+print(f"Session created: {data['sessionId']}")
+```
+
+</CodeGroup>
+
+## Response
+
+A successful request returns HTTP `201 Created`.
+
+<ResponseField name="success" type="boolean">
+  Always `true` for a successfully created session.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <Expandable title="data fields">
+    <ResponseField name="data.sessionId" type="string">
+      The unique identifier for the new session (e.g., `sess_01HABC...`). Pass this as `sessionId` when capturing events to associate them with this session.
+    </ResponseField>
+    <ResponseField name="data.createdAt" type="string">
+      ISO 8601 timestamp of when the session was created on the server.
+    </ResponseField>
+    <ResponseField name="data.userId" type="string">
+      The user ID associated with the session, or `null` if no `userId` was provided.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "sessionId": "sess_01HABCDE3FGHIJ4KLMNO5PQR",
+    "createdAt": "2024-01-15T10:30:00Z",
+    "userId": "user_abc123"
+  },
+  "meta": {
+    "requestId": "req_jkl012",
+    "timestamp": "2024-01-15T10:30:00Z"
+  }
+}
+```
+
+## Next Steps
+
+Once you have a `sessionId`, pass it in the `sessionId` field of your event capture requests:
+
+```bash
+curl -X POST https://api.comify.io/v1/events/capture \
+  -H 'Authorization: Bearer YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "event": "page_viewed",
+    "userId": "user_abc123",
+    "sessionId": "sess_01HABCDE3FGHIJ4KLMNO5PQR",
+    "properties": { "path": "/pricing" }
+  }'
+```
+
+When the session is complete, call the [end session endpoint](/api-reference/sessions/end) to close it and trigger any session-level analytics.

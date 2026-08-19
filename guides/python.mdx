@@ -1,0 +1,187 @@
+---
+title: "Python SDK Integration Guide for Comify Events"
+sidebarTitle: "Python"
+description: "Add real-time event tracking to Django, FastAPI, Flask, or any Python 3.8+ script using the Comify Events Python SDK in just a few lines."
+---
+
+Comify's Python SDK supports Python 3.8 and above and integrates naturally with the frameworks you already use — Django, FastAPI, Flask, or plain scripts. The SDK handles batching, retries, and background flushing so your application code stays clean and your events reach Comify reliably without blocking your main thread.
+
+## Installation
+
+Install the SDK from PyPI using pip.
+
+```bash
+pip install comify-events
+```
+
+For projects using a `requirements.txt` or `pyproject.toml`, add `comify-events` as a dependency and pin the version to keep your builds reproducible.
+
+## Basic Setup
+
+Import `ComifySDK` and create an instance with your API key. Store the instance at module level so it's shared across your entire application.
+
+```python
+from comify import ComifySDK
+
+sdk = ComifySDK(api_key='YOUR_API_KEY')
+```
+
+<Tip>
+  Load your API key from an environment variable rather than hardcoding it. Use `os.environ.get('COMIFY_API_KEY')` or a library like `python-dotenv` to keep credentials out of your source code and version control.
+</Tip>
+
+## Capturing Events
+
+Pass an event name, the ID of the user who triggered it, and any properties that give the event context.
+
+```python
+sdk.capture(
+    event='order_placed',
+    user_id='user_456',
+    properties={
+        'order_id': 'ord_789',
+        'total': 129.99,
+        'items': 3,
+    }
+)
+```
+
+You can capture events without a `user_id` for anonymous or system-level actions — simply omit the argument and Comify will record the event without a user association.
+
+## Identifying Users
+
+Call `identify` to associate traits with a user ID. Subsequent events captured with the same `user_id` will automatically include these traits in the Comify dashboard.
+
+```python
+sdk.identify(
+    user_id='user_456',
+    traits={'name': 'John Smith', 'plan': 'enterprise'}
+)
+```
+
+## Django Integration
+
+The recommended approach for Django is a lightweight middleware that captures request-level events and makes the SDK available on the request object.
+
+```python
+# myapp/middleware.py
+from comify import ComifySDK
+
+sdk = ComifySDK(api_key='YOUR_API_KEY')
+
+class ComifyMiddleware:
+    """Attach the Comify SDK to every request and capture page views."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        request.comify = sdk
+
+        response = self.get_response(request)
+
+        # Capture authenticated page views automatically
+        if request.user.is_authenticated:
+            sdk.capture(
+                event='page_viewed',
+                user_id=str(request.user.pk),
+                properties={
+                    'path': request.path,
+                    'method': request.method,
+                    'status_code': response.status_code,
+                },
+            )
+
+        return response
+```
+
+Add the middleware to `settings.py`:
+
+```python
+# settings.py
+MIDDLEWARE = [
+    # ... existing middleware ...
+    'myapp.middleware.ComifyMiddleware',
+]
+```
+
+You can also use Django signals to capture model-level events such as user registration:
+
+```python
+# myapp/signals.py
+from django.contrib.auth.signals import user_logged_in
+from django.dispatch import receiver
+from myapp.middleware import sdk
+
+@receiver(user_logged_in)
+def on_user_login(sender, request, user, **kwargs):
+    sdk.identify(
+        user_id=str(user.pk),
+        traits={'email': user.email, 'username': user.username},
+    )
+    sdk.capture(event='user_logged_in', user_id=str(user.pk))
+```
+
+## FastAPI Integration
+
+Use FastAPI's lifespan context manager to initialize the SDK on startup and guarantee a final flush when the server shuts down.
+
+```python
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from comify import ComifySDK
+
+sdk = ComifySDK(api_key='YOUR_API_KEY')
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup: SDK is ready as soon as the instance is created above
+    yield
+    # Shutdown: flush all buffered events before the process exits
+    sdk.flush()
+
+app = FastAPI(lifespan=lifespan)
+```
+
+Inject the SDK into route handlers using FastAPI's dependency system:
+
+```python
+from fastapi import Depends
+
+def get_sdk() -> ComifySDK:
+    return sdk
+
+@app.post('/orders')
+async def create_order(order: OrderRequest, comify: ComifySDK = Depends(get_sdk)):
+    result = await process_order(order)
+
+    comify.capture(
+        event='order_created',
+        user_id=order.user_id,
+        properties={'order_id': result.id, 'total': result.total},
+    )
+
+    return result
+```
+
+## Flush on Shutdown
+
+The SDK buffers events in memory and sends them in background batches. In short-lived scripts or worker processes, the process may exit before the buffer is drained.
+
+<Warning>
+  Always call `sdk.flush()` before your script exits. If the process terminates without flushing, any buffered events that haven't been sent yet will be lost permanently. This is especially important in AWS Lambda functions, cron jobs, and CLI tools.
+</Warning>
+
+```python
+import atexit
+from comify import ComifySDK
+
+sdk = ComifySDK(api_key='YOUR_API_KEY')
+
+# Register flush as an exit handler so it runs even on normal script completion
+atexit.register(sdk.flush)
+
+# ... your script logic ...
+
+sdk.capture(event='report_generated', user_id='system', properties={'rows': 1500})
+```

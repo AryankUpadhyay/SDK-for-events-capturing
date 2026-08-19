@@ -1,0 +1,171 @@
+---
+title: "JavaScript and TypeScript SDK Integration Guide"
+sidebarTitle: "JavaScript"
+description: "Integrate Comify Events into any JavaScript or TypeScript app — browser, Node.js, or React — to start capturing real-time events in minutes."
+---
+
+Comify's JavaScript SDK works seamlessly in both browser and Node.js environments and ships with full TypeScript support out of the box. Whether you're tracking user interactions in a React SPA, capturing server-side events in an Express API, or instrumenting a Next.js app, the same familiar API handles it all — no extra configuration required.
+
+## Installation
+
+Install the SDK using your preferred package manager.
+
+<CodeGroup>
+```bash npm
+npm install @comify/events-sdk
+```
+
+```bash yarn
+yarn add @comify/events-sdk
+```
+
+```bash pnpm
+pnpm add @comify/events-sdk
+```
+</CodeGroup>
+
+## Browser Setup (ESM)
+
+Import and initialize the SDK at the top level of your application entry point so that it's ready before any events are captured.
+
+```typescript
+import { ComifySDK } from '@comify/events-sdk';
+
+ComifySDK.init({
+  apiKey: process.env.COMIFY_API_KEY,
+  appVersion: '1.0.0',
+});
+```
+
+<Note>
+  When using Next.js, prefix your environment variable with `NEXT_PUBLIC_` (e.g., `NEXT_PUBLIC_COMIFY_API_KEY`) so it is exposed to the browser bundle. Never use a server-only key on the client side.
+</Note>
+
+## Node.js Setup (CommonJS)
+
+For CommonJS environments such as Express or plain Node.js scripts, use `require` instead of `import`.
+
+```javascript
+const { ComifySDK } = require('@comify/events-sdk');
+
+ComifySDK.init({ apiKey: process.env.COMIFY_API_KEY });
+```
+
+## Capturing Events
+
+Call `ComifySDK.capture` with a descriptive event name and an optional properties object. Properties can include any key-value pairs that help you analyze the event later.
+
+<CodeGroup>
+```typescript Page View
+ComifySDK.capture('page_viewed', {
+  path: '/pricing',
+  referrer: document.referrer,
+  title: document.title,
+});
+```
+
+```typescript Button Click
+ComifySDK.capture('button_clicked', {
+  buttonId: 'upgrade-cta',
+  location: 'hero-section',
+  variant: 'primary',
+});
+```
+
+```typescript Purchase
+ComifySDK.capture('purchase_completed', {
+  orderId: 'ord_9k2lx',
+  total: 49.99,
+  currency: 'USD',
+  itemCount: 2,
+  plan: 'pro',
+});
+```
+</CodeGroup>
+
+## Identifying Users
+
+Call `ComifySDK.identify` to associate a user ID and traits with all subsequent events captured in the same session. Place this call immediately after a user signs in or when their identity becomes known.
+
+```typescript
+ComifySDK.identify('user_123', {
+  name: 'Jane Doe',
+  email: 'jane@example.com',
+  plan: 'pro',
+});
+```
+
+After calling `identify`, every future `capture` call automatically includes the resolved user identity — you don't need to pass the user ID manually each time.
+
+## Persistent Properties
+
+Use `ComifySDK.setProperty` to attach a key-value pair to every event fired for the lifetime of the SDK instance. This is useful for global metadata such as app version, environment, or feature flags.
+
+```typescript
+ComifySDK.setProperty('app_version', '2.0.0');
+ComifySDK.setProperty('environment', process.env.NODE_ENV);
+ComifySDK.setProperty('feature_new_dashboard', true);
+```
+
+Any property set here will be merged into all subsequent `capture` calls automatically.
+
+## React Integration
+
+Wrap the SDK in a custom hook to give your React components a clean, consistent interface for event capture without importing the SDK directly in every file.
+
+```typescript
+import { useEffect } from 'react';
+import { ComifySDK } from '@comify/events-sdk';
+
+export function useComify() {
+  const capture = (event: string, props?: Record<string, unknown>) =>
+    ComifySDK.capture(event, props);
+
+  return { capture };
+}
+```
+
+Use the hook inside any component:
+
+```typescript
+import { useComify } from '@/hooks/useComify';
+
+export function CheckoutButton({ planId }: { planId: string }) {
+  const { capture } = useComify();
+
+  const handleClick = () => {
+    capture('checkout_started', { planId });
+  };
+
+  return <button onClick={handleClick}>Upgrade Now</button>;
+}
+```
+
+## TypeScript Types
+
+The SDK exports an `EventProperties` type you can use to enforce consistent property shapes across your codebase. Build typed event helpers to eliminate typos in event names and property keys.
+
+```typescript
+import { ComifySDK, EventProperties } from '@comify/events-sdk';
+
+// Use the built-in EventProperties type for property objects
+function captureSignUp(userId: string, props: EventProperties) {
+  ComifySDK.identify(userId, props);
+  ComifySDK.capture('user_signed_up', props);
+}
+
+// Define stricter per-event shapes with intersection types
+type PurchaseProperties = EventProperties & {
+  orderId: string;
+  total: number;
+  currency: string;
+};
+
+function capturePurchase(props: PurchaseProperties) {
+  ComifySDK.capture('purchase_completed', props);
+}
+```
+
+<Tip>
+  Create a central `events.ts` file that exports all your typed event helper functions. This gives you a single source of truth for event names and properties, making refactors and audits much easier.
+</Tip>

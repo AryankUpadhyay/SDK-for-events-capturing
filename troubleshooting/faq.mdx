@@ -1,0 +1,158 @@
+---
+title: "Comify Events SDK — Frequently Asked Questions (FAQ)"
+sidebarTitle: "FAQ"
+description: "Find answers to the most common Comify Events SDK setup, capture, identity, and offline behaviour questions so you can get unblocked fast."
+---
+
+This page collects the most common questions developers run into when integrating and operating the Comify Events SDK. If you don't find your answer here, open a support ticket from the Comify dashboard or reach out in the community Slack.
+
+<AccordionGroup>
+  <Accordion title="Why aren't my events showing up in the dashboard?">
+    Work through this checklist in order:
+
+    1. **Verify your API key.** Open your browser's network tab (or enable debug logging) and confirm requests are returning `200 OK`. A `401` means the key is missing; a `403` means it exists but lacks the `capture` scope.
+    2. **Check that capture is not disabled.** If you initialized the SDK with `disabled: true`, all calls are silently dropped. Confirm that your `disabled` flag evaluates to `false` in the current environment.
+    3. **Enable debug mode** to see exactly what the SDK is doing:
+
+    ```javascript
+    ComifySDK.init({
+      apiKey: process.env.COMIFY_API_KEY,
+      debug: true,
+    });
+    ```
+
+    Debug output will show each event as it is captured and report the HTTP status of every flush attempt.
+
+    4. **Check for ad-blockers or content security policies** in browser environments that might be blocking requests to `api.comify.io`. Consider using a [proxy endpoint](/configuration/environments#using-a-proxy-endpoint) to route traffic through your own domain.
+  </Accordion>
+
+  <Accordion title="How long does it take for events to appear in the dashboard?">
+    Under normal conditions, events appear in the Comify dashboard within a few seconds of being flushed. During high-traffic periods, ingestion processing can take up to 60 seconds.
+
+    If events are consistently delayed beyond 60 seconds, check the following:
+
+    - Your `batchInterval` setting. The default is `5000` ms (5 seconds). Events sit in the local buffer until a flush fires, so the earliest an event can appear is after one interval.
+    - The [Comify status page](https://status.comify.io) for any active ingestion incidents.
+
+    You can also call `ComifySDK.flush()` manually to push buffered events immediately:
+
+    ```javascript
+    await ComifySDK.flush();
+    ```
+  </Accordion>
+
+  <Accordion title="Can I use the SDK in a browser extension?">
+    Yes. The SDK works inside browser extensions, but you may need to update your extension's **Content Security Policy** to allow outbound requests to `api.comify.io`.
+
+    Add the Comify API origin to the `connect-src` directive in your extension manifest:
+
+    ```json
+    {
+      "manifest_version": 3,
+      "content_security_policy": {
+        "extension_pages": "default-src 'self'; connect-src https://api.comify.io"
+      }
+    }
+    ```
+
+    If your extension proxies traffic through a backend, point `endpoint` at your proxy URL instead and omit the `api.comify.io` CSP entry.
+  </Accordion>
+
+  <Accordion title="How do I capture events for anonymous users?">
+    You don't need to do anything special. The SDK automatically generates a random anonymous ID for each new session and attaches it to every event. This means you get complete event streams even before a user signs in.
+
+    When a user authenticates, call `ComifySDK.identify()` with their real user ID. Comify will link all previous anonymous events for that session to the identified user:
+
+    ```javascript
+    // After the user signs in:
+    ComifySDK.identify('user_123', {
+      email: 'jane@example.com',
+      plan: 'pro',
+    });
+    ```
+
+    All subsequent events — and events captured earlier in the same session — will be associated with `user_123` in the dashboard.
+  </Accordion>
+
+  <Accordion title="What happens if events fail to send?">
+    The SDK automatically retries failed flush attempts using **exponential backoff**, making up to **3 attempts** before giving up on that batch. The retry schedule is roughly:
+
+    - 1st retry: 1 second after failure
+    - 2nd retry: 2 seconds after the 1st retry
+    - 3rd retry: 4 seconds after the 2nd retry
+
+    If all three attempts fail, the events in that batch are dropped and a console warning is emitted. With `debug: true` enabled, you will also see the specific HTTP status or network error that caused each failure.
+
+    <Note>
+      Dropped events are not recoverable. If you operate in environments with unreliable connectivity, consider lowering `batchSize` and calling `ComifySDK.flush()` at key points in your application flow to reduce the number of events at risk in any single batch.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Is there a rate limit on event capture?">
+    Yes. The default rate limit is **1,000 events per second per API key**. If you exceed this, the API returns `429 Too Many Requests` and the SDK backs off automatically.
+
+    For high-volume workloads, use the batch endpoint (`POST /v1/events/batch`) instead of individual captures. A single batch request counts as one API call regardless of how many events it contains, which dramatically reduces the effective request rate. You can tune `batchSize` and `batchInterval` to control how aggressively the SDK batches:
+
+    ```javascript
+    ComifySDK.init({
+      apiKey: process.env.COMIFY_API_KEY,
+      batchSize: 100,       // flush after 100 events
+      batchInterval: 2000,  // or every 2 seconds, whichever comes first
+    });
+    ```
+
+    Contact Comify support if you need a higher rate limit for your plan.
+  </Accordion>
+
+  <Accordion title="Can I delete captured events?">
+    Events are **immutable** once they have been received and acknowledged by the Comify API. This is by design — immutability ensures your event history is a reliable audit trail.
+
+    If you need to hide or segment out unwanted events, use the dashboard's filter and archive tools to exclude specific event names or properties from your views and reports. To avoid sending unwanted events in the first place, use `disabled: true` in environments where capture should not happen.
+  </Accordion>
+
+  <Accordion title="How do I track events across multiple domains?">
+    Use `ComifySDK.identify()` with the same user ID on every domain. As long as each SDK instance sends the same `userId`, Comify treats all events as belonging to the same user regardless of which domain they originated from:
+
+    ```javascript
+    // On domain-a.com and domain-b.com — use the same userId
+    ComifySDK.identify('user_123', {
+      email: 'jane@example.com',
+    });
+    ```
+
+    If the user is not yet authenticated, the anonymous IDs generated on each domain will be different. Link them by calling `identify()` with the real user ID as soon as authentication occurs on each domain.
+  </Accordion>
+
+  <Accordion title="Does the SDK work offline?">
+    Yes. When network connectivity is unavailable, the SDK queues events locally and sends them automatically when connectivity is restored.
+
+    - **In browsers**, the queue is persisted to `localStorage` so events survive page reloads during an outage.
+    - **In Node.js and mobile environments**, events are held in memory. Events captured before the process exits will be lost unless `autoFlushOnExit: true` is set (the default) and the process exits cleanly.
+
+    The queue size is bounded by `maxQueueSize` (default 500 events). If the queue fills up during a prolonged outage, the oldest events are dropped to make room for new ones.
+  </Accordion>
+
+  <Accordion title="How do I update the SDK?">
+    Update the SDK to the latest version using your package manager:
+
+    <CodeGroup>
+      ```bash npm
+      npm install @comify/events-sdk@latest
+      ```
+
+      ```bash yarn
+      yarn add @comify/events-sdk@latest
+      ```
+
+      ```bash pnpm
+      pnpm add @comify/events-sdk@latest
+      ```
+
+      ```bash pip
+      pip install --upgrade comify-events-sdk
+      ```
+    </CodeGroup>
+
+    After updating, review the [changelog](https://github.com/comify/events-sdk/releases) for any breaking changes before deploying. The SDK follows semantic versioning — patch and minor updates are always backwards-compatible.
+  </Accordion>
+</AccordionGroup>

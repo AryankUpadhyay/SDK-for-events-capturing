@@ -1,0 +1,108 @@
+---
+title: "Authenticate with the Comify Events SDK"
+sidebarTitle: "Authentication"
+description: "Learn how to generate, use, and rotate Comify API keys to authenticate SDK calls and direct HTTP requests securely."
+---
+
+Comify uses API keys to authenticate every request made through the SDK or directly to the REST API. Each API key is scoped to a specific set of permissions, so you can issue least-privilege keys for each environment or service that integrates with Comify.
+
+## Getting your API key
+
+Your API keys live in the Comify dashboard. Follow these steps to generate one.
+
+<Steps>
+  <Step title="Open API Keys settings">
+    Log in to [app.comify.io](https://app.comify.io), then navigate to **Dashboard → Settings → API Keys**.
+  </Step>
+  <Step title="Create a new key">
+    Click **New API Key**, give it a descriptive name (e.g., `production-web-app`), and select the appropriate scope for your use case.
+  </Step>
+  <Step title="Copy the key">
+    Your key is shown only once at creation time. Copy it immediately and store it in a secure location such as a secrets manager or environment variable.
+  </Step>
+</Steps>
+
+<Warning>
+  Server-side API keys with `admin` or `read` scope should never be embedded in client-side code, mobile binaries, or public repositories. Anyone who obtains your key can read or modify your event data. Use environment variables to inject keys at runtime and restrict key scopes to only what each integration needs.
+</Warning>
+
+## Using your API key in the SDK
+
+Pass your API key to `ComifySDK.init()` during application startup. The SDK attaches the key to every outbound request automatically — you do not need to include it in individual `capture()` or `identify()` calls.
+
+```javascript
+import ComifySDK from '@comify/events-sdk';
+
+ComifySDK.init({
+  apiKey: process.env.COMIFY_API_KEY,
+});
+```
+
+<Tip>
+  Use environment variables to keep your API key out of source control. In Node.js, load variables with a `.env` file and a library such as `dotenv`. In CI/CD pipelines, inject secrets through your platform's secret store (e.g., GitHub Actions Secrets, AWS Secrets Manager).
+</Tip>
+
+## Using your API key in direct HTTP requests
+
+If you're calling the Comify REST API directly without the SDK, include your API key in the `Authorization` header of every request using the `Bearer` scheme.
+
+```http
+POST https://api.comify.io/v1/events/capture
+Authorization: Bearer YOUR_API_KEY
+Content-Type: application/json
+
+{
+  "event": "page_viewed",
+  "properties": {
+    "path": "/pricing"
+  }
+}
+```
+
+The same header format applies to all Comify API endpoints:
+
+```bash
+curl -X POST https://api.comify.io/v1/events/capture \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"event": "page_viewed", "properties": {"path": "/pricing"}}'
+```
+
+## Key scopes and permissions
+
+When you create an API key, you assign it one or more scopes that control what actions it can perform. Use the narrowest scope that satisfies your integration's requirements.
+
+| Scope | Description | Use case |
+|---|---|---|
+| `capture` | Allows sending events to the ingest endpoints | Client-side tracking, server-side event emission, SDK initialization |
+| `read` | Allows querying captured events via the REST API | Analytics dashboards, data exports, audit tooling |
+| `admin` | Full access including key management and project settings | Internal automation, CI pipelines, administrative scripts |
+
+## Rotating your API key
+
+Rotate your API keys periodically or immediately if you suspect a key has been compromised.
+
+<Steps>
+  <Step title="Generate a replacement key">
+    Navigate to **Dashboard → Settings → API Keys** and create a new key with the same scope as the key you're replacing.
+  </Step>
+  <Step title="Deploy the new key">
+    Update your environment variables or secrets store with the new key value and redeploy your application.
+  </Step>
+  <Step title="Revoke the old key">
+    Once you've confirmed traffic is flowing through the new key, return to **API Keys** in the dashboard, locate the old key, and click **Revoke**.
+  </Step>
+</Steps>
+
+<Note>
+  Revoking a key is immediate and irreversible. Any request still using the old key will receive a `401 Unauthorized` response after revocation.
+</Note>
+
+## Authentication errors
+
+Comify returns standard HTTP status codes when authentication fails. Use these to diagnose misconfigured keys in your integration.
+
+| Status code | Meaning | Common cause |
+|---|---|---|
+| `401 Unauthorized` | The API key is missing, malformed, or has been revoked | Key not included in the `Authorization` header, typo in the key value, or key was revoked |
+| `403 Forbidden` | The API key is valid but lacks permission for the requested action | Using a `capture`-scoped key to call a `read` or `admin` endpoint |

@@ -1,0 +1,76 @@
+---
+title: "Comify Events SDK: Real-Time Event Capture for Any Platform"
+sidebarTitle: "Introduction"
+description: "Comify Events SDK lets you capture, stream, and analyze real-time events from any application or platform with a single, unified API."
+---
+
+Welcome to the Comify Events SDK — the fastest way to capture real-time events from any application, service, or platform. Whether you're tracking user behavior, monitoring system activity, or streaming analytics data, Comify gives you a unified API and powerful SDKs to get events flowing in minutes.
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Install the SDK and capture your first event in under five minutes.
+  </Card>
+  <Card title="Events" icon="bolt" href="/concepts/events">
+    Learn how events are structured, validated, and delivered in real time.
+  </Card>
+  <Card title="JavaScript SDK" icon="js" href="/guides/javascript">
+    Full reference for the JavaScript and TypeScript SDK with live examples.
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/overview">
+    Explore every REST endpoint, request schema, and response format.
+  </Card>
+</CardGroup>
+
+## What you can do
+
+Comify Events SDK is built for teams that need reliable, low-latency event tracking across every layer of their stack. Here are the core capabilities available to you out of the box.
+
+<CardGroup cols={2}>
+  <Card title="Real-Time Capture" icon="signal-stream">
+    Send events the moment they happen. Events are ingested and made available in your dashboard within seconds of capture.
+  </Card>
+  <Card title="Cross-Platform Support" icon="layer-group">
+    Use the same API across web, mobile, server, and edge environments. One interface, every platform.
+  </Card>
+  <Card title="Auto Batching" icon="boxes-stacked">
+    Events are automatically batched and compressed before transmission, reducing network overhead without any extra configuration.
+  </Card>
+  <Card title="Session Tracking" icon="clock-rotate-left">
+    Group related events into sessions to understand full user journeys and measure engagement over time.
+  </Card>
+</CardGroup>
+
+## Get up and running
+
+You can go from zero to live events in three steps. Follow the sequence below or jump straight to the [Quickstart](/quickstart) for a more detailed walkthrough.
+
+<Steps>
+  <Step title="Install the SDK">
+    Add the Comify Events SDK to your project using your preferred package manager.
+
+    ```bash
+    npm install @comify/events-sdk
+    ```
+  </Step>
+  <Step title="Initialize">
+    Call `ComifySDK.init()` once at application startup with your API key. All subsequent SDK calls inherit this configuration.
+
+    ```javascript
+    import ComifySDK from '@comify/events-sdk';
+
+    ComifySDK.init({
+      apiKey: 'YOUR_API_KEY',
+    });
+    ```
+  </Step>
+  <Step title="Capture your first event">
+    Call `ComifySDK.capture()` anywhere in your code to record a named event. Pass any properties you want to associate with it.
+
+    ```javascript
+    ComifySDK.capture('app_launched', {
+      version: '2.1.0',
+      environment: 'production',
+    });
+    ```
+  </Step>
+</Steps>

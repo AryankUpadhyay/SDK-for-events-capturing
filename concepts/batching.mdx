@@ -1,0 +1,129 @@
+---
+title: "Event Batching and Delivery Guarantees"
+sidebarTitle: "Batching"
+description: "Learn how the Comify SDK buffers, batches, and retries events to ensure reliable delivery with minimal impact on your application's performance."
+---
+
+The Comify Events SDK does not send every event to the server the moment you call `ComifySDK.capture()`. Instead, it buffers events locally in memory and dispatches them in batches at regular intervals, reducing the number of network requests your application makes and ensuring that a brief connectivity hiccup never silently drops data. Understanding how batching works helps you tune the SDK's behaviour to match the performance and reliability requirements of your application.
+
+## How batching works
+
+By default, the SDK accumulates captured events in an in-memory queue and flushes that queue to the `POST /v1/events/batch` endpoint when **either** of the following conditions is met — whichever comes first:
+
+- **20 events** have accumulated in the buffer, or
+- **5 seconds** have elapsed since the last flush.
+
+Follow the journey of a single event from capture to acknowledgement:
+
+<Steps>
+  <Step title="Event captured">
+    You call `ComifySDK.capture('button_clicked', { label: 'Sign Up' })`. The SDK records the event name, properties, timestamp, and active session ID, then adds the enriched event object to the local buffer.
+  </Step>
+  <Step title="Added to local buffer">
+    The event sits in the in-memory queue alongside any other events captured since the last flush. No network request is made at this point, so there is zero latency impact on your application's main thread.
+  </Step>
+  <Step title="Batch timer fires (or buffer is full)">
+    When 5 seconds pass or the buffer reaches 20 events, the SDK picks up all queued events, serialises them into a single batch payload, and prepares the outbound request.
+  </Step>
+  <Step title="Batch sent to the API">
+    The SDK sends one `POST /v1/events/batch` request containing the full batch. Bundling events this way can reduce network overhead by up to 95% compared to per-event requests on high-volume applications.
+  </Step>
+  <Step title="Server acknowledges">
+    The API returns a `200 OK` with a summary of accepted events. The SDK clears those events from the local buffer. If the server returns an error, the retry logic described below takes over.
+  </Step>
+</Steps>
+
+## Configuring batch behaviour
+
+Pass batch options to `ComifySDK.init()` to override the defaults:
+
+```js
+ComifySDK.init({
+  apiKey: 'YOUR_API_KEY',
+  batchSize: 20,        // max events per batch
+  batchInterval: 5000,  // flush interval in ms
+  maxQueueSize: 500     // max buffered events before oldest are dropped
+});
+```
+
+<Accordion title="Batch option reference">
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `batchSize` | `number` | `20` | Maximum number of events included in a single batch request. When the buffer reaches this size, a flush is triggered immediately regardless of the timer. |
+| `batchInterval` | `number` | `5000` | How often (in milliseconds) the SDK checks whether there are buffered events to send. Lowering this value increases delivery freshness at the cost of more frequent network requests. |
+| `maxQueueSize` | `number` | `500` | The hard cap on the number of events held in the buffer at any one time. When the queue is full and a new event arrives, the oldest undelivered event is dropped to make room. Increase this if your application produces bursts of events. |
+
+</Accordion>
+
+## Retry logic
+
+When a batch request fails — due to a network error, a `429 Too Many Requests` response, or a `5xx` server error — the SDK retries the batch automatically using **exponential backoff**:
+
+| Attempt | Delay before retry |
+|---|---|
+| 1st retry | 1 second |
+| 2nd retry | 2 seconds |
+| 3rd retry | 4 seconds |
+| Dropped | After 3 failed retries, the batch is discarded |
+
+<Warning>
+  Events that exhaust all three retry attempts are permanently dropped from the buffer. If your application operates in environments with unreliable connectivity, enable offline support (described below) to persist events to disk rather than relying solely on the in-memory queue.
+</Warning>
+
+The SDK does **not** retry on `4xx` client errors (other than `429`), because those indicate a problem with the event payload itself — such as an invalid API key or a malformed request — that retrying will not fix.
+
+## Manual flush
+
+To send all buffered events immediately — without waiting for the timer or the batch size threshold — call `ComifySDK.flush()`. This returns a Promise that resolves when the server has acknowledged the batch.
+
+```js
+// Force immediate delivery — useful before a page unload or app close
+await ComifySDK.flush();
+console.log('All buffered events delivered.');
+```
+
+<Tip>
+  Call `ComifySDK.flush()` in your application's `beforeunload` or `pagehide` event handler on the web, and in `applicationWillTerminate` on iOS, to make sure no events are lost when the user navigates away or closes the app before the next scheduled flush.
+</Tip>
+
+## Offline support
+
+If the SDK detects that the device has no network connectivity when a flush is attempted, it persists the current buffer to **local storage** (browser) or **on-device storage** (iOS/Android) rather than discarding the events. When connectivity is restored, the SDK automatically replays the persisted queue in chronological order before processing any new events.
+
+<CodeGroup>
+```js JavaScript / Web
+// Offline persistence is enabled by default in browser environments.
+// You can explicitly configure the storage key if needed:
+ComifySDK.init({
+  apiKey: 'YOUR_API_KEY',
+  offlineStorage: true,           // enabled by default
+  offlineStorageKey: 'comify_q',  // localStorage key used for persistence
+});
+```
+
+```swift iOS (Swift)
+ComifySDK.initialize(
+    apiKey: "YOUR_API_KEY",
+    options: ComifyOptions(
+        offlineStorage: true  // persists to UserDefaults / sandboxed file
+    )
+)
+```
+
+```kotlin Android (Kotlin)
+ComifySDK.init(
+    context = applicationContext,
+    apiKey = "YOUR_API_KEY",
+    options = ComifyOptions(
+        offlineStorage = true  // persists to SharedPreferences
+    )
+)
+```
+</CodeGroup>
+
+## Delivery guarantees
+
+<Note>
+  Comify Events SDK provides **at-least-once delivery** semantics. Every event that is successfully acknowledged by the server is guaranteed to appear in your event stream. In rare cases — such as a retry succeeding after the server already processed the first attempt — a small number of duplicate events may be recorded. Use the `event.id` field in your downstream processing to deduplicate if exact-once semantics are required for your use case.
+</Note>

@@ -1,0 +1,155 @@
+---
+title: "PUT /v1/sessions/:id/end — End a Tracking Session"
+sidebarTitle: "End Session"
+description: "Close a tracking session, finalize its event count and duration, and trigger session-end hooks for downstream analytics pipelines."
+---
+
+End a session to mark it as complete and trigger any session-end hooks or downstream analytics. Use this endpoint when a user explicitly logs out, closes a workflow, or completes a defined interaction flow. The SDK calls this automatically when you invoke `ComifySDK.endSession()`.
+
+## Endpoint
+
+```
+PUT https://api.comify.io/v1/sessions/{sessionId}/end
+```
+
+## Request Headers
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token using your Comify API key. Format: `Bearer YOUR_API_KEY`
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`.
+</ParamField>
+
+## Path Parameters
+
+<ParamField path="sessionId" type="string" required>
+  The unique session identifier returned by the [create session endpoint](/api-reference/sessions/create) (e.g., `sess_01HABCDE3FGHIJ4KLMNO5PQR`).
+</ParamField>
+
+## Request Body
+
+<ParamField body="properties" type="object">
+  Optional final metadata to attach to the session at the point of ending. Use this to record exit context — for example, `{ "exitPage": "/checkout", "duration_seconds": 342, "completed_checkout": true }`.
+</ParamField>
+
+## Example Request
+
+<CodeGroup>
+
+```bash cURL
+curl -X PUT https://api.comify.io/v1/sessions/sess_abc123/end \
+  -H 'Authorization: Bearer YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "properties": {
+      "exitPage": "/checkout",
+      "duration_seconds": 342
+    }
+  }'
+```
+
+```javascript JavaScript
+const sessionId = 'sess_01HABCDE3FGHIJ4KLMNO5PQR';
+
+const response = await fetch(
+  `https://api.comify.io/v1/sessions/${sessionId}/end`,
+  {
+    method: 'PUT',
+    headers: {
+      'Authorization': 'Bearer YOUR_API_KEY',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      properties: {
+        exitPage: '/checkout',
+        duration_seconds: 342,
+      },
+    }),
+  }
+);
+
+const { data } = await response.json();
+console.log(`Session ended. Duration: ${data.duration}s, Events: ${data.eventCount}`);
+```
+
+```python Python
+import requests
+
+session_id = 'sess_01HABCDE3FGHIJ4KLMNO5PQR'
+
+response = requests.put(
+    f'https://api.comify.io/v1/sessions/{session_id}/end',
+    headers={
+        'Authorization': 'Bearer YOUR_API_KEY',
+        'Content-Type': 'application/json',
+    },
+    json={
+        'properties': {
+            'exitPage': '/checkout',
+            'duration_seconds': 342,
+        }
+    }
+)
+
+data = response.json()['data']
+print(f"Session ended. Duration: {data['duration']}s, Events: {data['eventCount']}")
+```
+
+</CodeGroup>
+
+## Response
+
+A successful request returns HTTP `200 OK`.
+
+<ResponseField name="success" type="boolean">
+  Always `true` for a successfully ended session.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <Expandable title="data fields">
+    <ResponseField name="data.sessionId" type="string">
+      The unique identifier of the session that was ended.
+    </ResponseField>
+    <ResponseField name="data.endedAt" type="string">
+      ISO 8601 timestamp of when the session was marked as ended.
+    </ResponseField>
+    <ResponseField name="data.eventCount" type="number">
+      Total number of events captured within this session from creation to end.
+    </ResponseField>
+    <ResponseField name="data.duration" type="number">
+      Session duration in seconds, measured from `createdAt` to `endedAt`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "sessionId": "sess_01HABCDE3FGHIJ4KLMNO5PQR",
+    "endedAt": "2024-01-15T10:35:42Z",
+    "eventCount": 14,
+    "duration": 342
+  },
+  "meta": {
+    "requestId": "req_mno345",
+    "timestamp": "2024-01-15T10:35:42Z"
+  }
+}
+```
+
+## Error Responses
+
+| HTTP Status | Error Code | Description |
+|---|---|---|
+| `401 Unauthorized` | `UNAUTHORIZED` | No API key provided or the key is malformed |
+| `404 Not Found` | `NOT_FOUND` | No session exists with the provided `sessionId` |
+| `409 Conflict` | `SESSION_ALREADY_ENDED` | The session has already been ended and cannot be ended again |
+
+<Note>
+  Sessions automatically expire after the `sessionTimeout` duration configured in your project settings (default: 30 minutes of inactivity). An expired session is treated as ended — attempting to end it explicitly returns a `409 SESSION_ALREADY_ENDED` response. To prevent unexpected expiry on long-running sessions, either increase your `sessionTimeout` in project settings or emit a keepalive event periodically to reset the inactivity timer.
+</Note>

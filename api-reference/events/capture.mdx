@@ -1,0 +1,166 @@
+---
+title: "POST /v1/events/capture — Capture a Single Event"
+sidebarTitle: "Capture Event"
+description: "Send a single named event to Comify with custom properties, user identity, and optional session context in one lightweight HTTP request."
+---
+
+Use this endpoint to capture a single event from your application. For high-volume scenarios where you emit many events in a short window, prefer the [batch endpoint](/api-reference/events/batch) to reduce HTTP overhead and stay within rate limits.
+
+## Endpoint
+
+```
+POST https://api.comify.io/v1/events/capture
+```
+
+## Request Headers
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token using your Comify API key. Format: `Bearer YOUR_API_KEY`
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`.
+</ParamField>
+
+## Request Body
+
+<ParamField body="event" type="string" required>
+  The name of the event to capture. Use `snake_case` for consistency — for example, `purchase_completed` or `page_viewed`. Must be a non-empty string.
+</ParamField>
+
+<ParamField body="userId" type="string">
+  The identifier of the user who triggered the event. If omitted, Comify generates and assigns an anonymous ID automatically.
+</ParamField>
+
+<ParamField body="timestamp" type="string">
+  The time the event occurred, in ISO 8601 format (e.g., `2024-01-15T10:30:00Z`). If omitted, the server uses the time it receives the request.
+</ParamField>
+
+<ParamField body="properties" type="object">
+  A flat or nested key-value object containing custom metadata about the event. Maximum of 100 keys per event; total properties payload must not exceed 1 KB.
+</ParamField>
+
+<ParamField body="sessionId" type="string">
+  Associate this event with an existing session. Use the `sessionId` returned by the [create session endpoint](/api-reference/sessions/create).
+</ParamField>
+
+## Example Request
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.comify.io/v1/events/capture \
+  -H 'Authorization: Bearer YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "event": "purchase_completed",
+    "userId": "user_abc123",
+    "properties": {
+      "amount": 49.99,
+      "currency": "USD",
+      "product_id": "prod_xyz"
+    }
+  }'
+```
+
+```javascript JavaScript
+const response = await fetch('https://api.comify.io/v1/events/capture', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    event: 'purchase_completed',
+    userId: 'user_abc123',
+    properties: {
+      amount: 49.99,
+      currency: 'USD',
+      product_id: 'prod_xyz',
+    },
+  }),
+});
+
+const data = await response.json();
+console.log(data.data.eventId);
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    'https://api.comify.io/v1/events/capture',
+    headers={
+        'Authorization': 'Bearer YOUR_API_KEY',
+        'Content-Type': 'application/json',
+    },
+    json={
+        'event': 'purchase_completed',
+        'userId': 'user_abc123',
+        'properties': {
+            'amount': 49.99,
+            'currency': 'USD',
+            'product_id': 'prod_xyz',
+        },
+    }
+)
+
+print(response.json()['data']['eventId'])
+```
+
+</CodeGroup>
+
+## Response
+
+A successful request returns HTTP `201 Created`.
+
+<ResponseField name="success" type="boolean">
+  Always `true` for a successful capture.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <Expandable title="data fields">
+    <ResponseField name="data.eventId" type="string">
+      The unique identifier assigned to this event (e.g., `evt_01HXYZ...`). Use this ID to look up or reference the event later.
+    </ResponseField>
+    <ResponseField name="data.timestamp" type="string">
+      The ISO 8601 timestamp at which the event was recorded by the server.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="meta" type="object">
+  <Expandable title="meta fields">
+    <ResponseField name="meta.requestId" type="string">
+      A unique identifier for this HTTP request. Include this in any support requests.
+    </ResponseField>
+    <ResponseField name="meta.timestamp" type="string">
+      ISO 8601 timestamp of when the server generated this response.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "eventId": "evt_01HXYZ4K9PQRS7MNBVCXZLWT",
+    "timestamp": "2024-01-15T10:30:00Z"
+  },
+  "meta": {
+    "requestId": "req_abc123",
+    "timestamp": "2024-01-15T10:30:00Z"
+  }
+}
+```
+
+## Error Responses
+
+| HTTP Status | Error Code | Description |
+|---|---|---|
+| `400 Bad Request` | `INVALID_PAYLOAD` | The request body is missing required fields or contains invalid values |
+| `401 Unauthorized` | `UNAUTHORIZED` | No API key provided or the key is malformed |
+| `401 Unauthorized` | `INVALID_API_KEY` | The API key does not exist or has been revoked |
+| `429 Too Many Requests` | `RATE_LIMITED` | You have exceeded your plan's request rate limit |

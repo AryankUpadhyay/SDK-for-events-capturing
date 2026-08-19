@@ -1,0 +1,178 @@
+---
+title: "POST /v1/events/batch — Capture Events in Bulk"
+sidebarTitle: "Batch Events"
+description: "Send up to 500 events in a single HTTP request to minimize network overhead, maximize capture throughput, and handle partial failures gracefully."
+---
+
+The batch endpoint accepts up to 500 events in a single HTTP request, minimizing overhead for high-volume capture pipelines. Use it whenever your application emits bursts of events — for example, flushing a client-side event buffer before the user navigates away, or draining a server-side queue.
+
+## Endpoint
+
+```
+POST https://api.comify.io/v1/events/batch
+```
+
+## Request Headers
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token using your Comify API key. Format: `Bearer YOUR_API_KEY`
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`.
+</ParamField>
+
+## Request Body
+
+<ParamField body="events" type="array" required>
+  An array of event objects to capture. Maximum of 500 events per request. Each object in the array follows the same shape as the [single capture endpoint](/api-reference/events/capture) request body:
+
+  - `event` (string, required) — Event name
+  - `userId` (string) — User identifier
+  - `timestamp` (string) — ISO 8601 event time
+  - `properties` (object) — Custom metadata, max 100 keys, max 1 KB
+  - `sessionId` (string) — Session association
+</ParamField>
+
+## Example Request
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.comify.io/v1/events/batch \
+  -H 'Authorization: Bearer YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "events": [
+      {
+        "event": "page_viewed",
+        "userId": "user_abc123",
+        "properties": { "path": "/home" }
+      },
+      {
+        "event": "button_clicked",
+        "userId": "user_abc123",
+        "properties": { "button_id": "signup_cta" }
+      }
+    ]
+  }'
+```
+
+```javascript JavaScript
+const response = await fetch('https://api.comify.io/v1/events/batch', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    events: [
+      {
+        event: 'page_viewed',
+        userId: 'user_abc123',
+        properties: { path: '/home' },
+      },
+      {
+        event: 'button_clicked',
+        userId: 'user_abc123',
+        properties: { button_id: 'signup_cta' },
+      },
+    ],
+  }),
+});
+
+const { data } = await response.json();
+console.log(`Accepted: ${data.accepted}, Rejected: ${data.rejected}`);
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    'https://api.comify.io/v1/events/batch',
+    headers={
+        'Authorization': 'Bearer YOUR_API_KEY',
+        'Content-Type': 'application/json',
+    },
+    json={
+        'events': [
+            {
+                'event': 'page_viewed',
+                'userId': 'user_abc123',
+                'properties': {'path': '/home'},
+            },
+            {
+                'event': 'button_clicked',
+                'userId': 'user_abc123',
+                'properties': {'button_id': 'signup_cta'},
+            },
+        ]
+    }
+)
+
+data = response.json()['data']
+print(f"Accepted: {data['accepted']}, Rejected: {data['rejected']}")
+```
+
+</CodeGroup>
+
+## Response
+
+A successful request returns HTTP `200 OK`. The batch endpoint uses **partial success** semantics — if some events are invalid, those events are rejected and reported individually while valid events are still accepted.
+
+<ResponseField name="success" type="boolean">
+  `true` if the batch was processed (even if some events were individually rejected). `false` only if the entire request failed (e.g., authentication error, malformed JSON).
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <Expandable title="data fields">
+    <ResponseField name="data.accepted" type="number">
+      The number of events successfully ingested in this batch.
+    </ResponseField>
+    <ResponseField name="data.rejected" type="number">
+      The number of events that failed validation and were not ingested.
+    </ResponseField>
+    <ResponseField name="data.errors" type="array">
+      An array of per-event error objects for each rejected event. Each entry contains:
+      - `index` (number) — The zero-based position of the failing event in your `events` array
+      - `code` (string) — Machine-readable error code
+      - `message` (string) — Human-readable explanation of why this event was rejected
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example Response (Partial Success)
+
+```json
+{
+  "success": true,
+  "data": {
+    "accepted": 1,
+    "rejected": 1,
+    "errors": [
+      {
+        "index": 1,
+        "code": "INVALID_PAYLOAD",
+        "message": "Event name must be a non-empty string"
+      }
+    ]
+  },
+  "meta": {
+    "requestId": "req_def456",
+    "timestamp": "2024-01-15T10:30:05Z"
+  }
+}
+```
+
+## Limits
+
+<Note>
+  Keep the following limits in mind when using the batch endpoint:
+
+  - **Max events per batch:** 500 events
+  - **Max total payload size:** 1 MB per request
+  - **Max properties per event:** 100 keys
+  - **Max properties payload per event:** 1 KB
+
+  Batches that exceed the 500-event or 1 MB limits are rejected entirely with a `400 Bad Request`. Events that exceed the per-event property limits are individually rejected and reported in `data.errors`.
+</Note>
